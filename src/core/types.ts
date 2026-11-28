@@ -74,6 +74,8 @@ export interface SetEntry {
   done: boolean
   /** Muskelversagen erreicht */
   failure: boolean
+  /** Aufwärmsatz: zählt nicht in Sätze, Volumen, Bestwerte und Planziele */
+  warmup?: boolean
 }
 
 /** Vorgabe aus dem Plan, z. B. 3 × 6–8 mit 3:00 Pause. Bei Zeit-/Strecken-Übungen sind repMin/repMax Sekunden bzw. Meter. */
@@ -92,13 +94,15 @@ export interface ExerciseEntry {
   /** Strecken-Übung: `reps` der Sätze sind Meter */
   distance?: boolean
   sets: SetEntry[]
-  /** Kopie der Plan-Vorgabe beim Start, damit spätere Planänderungen den Verlauf nicht verändern */
+  /** Kopie der Plan-Vorgabe beim Start, damit spätere Planänderungen den Verlauf nicht verändern. Aufwärmsätze zählen nicht zu `target.sets`. */
   target?: Target
 }
 
 export interface PlanExercise extends Target {
   id: string
   exerciseId: string
+  /** Aufwärmsätze vor den Arbeitssätzen (0–5). Fehlt = keine. */
+  warmupSets?: number
 }
 
 /** Menge eines Abschnitts: Zeit in Sekunden oder Strecke in Metern */

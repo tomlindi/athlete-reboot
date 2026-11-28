@@ -149,7 +149,14 @@ export function parsePlanImport(
         const range = parseRepRange(str(x.reps ?? x.seconds ?? x.meters)) ?? (measure === 'time' ? { repMin: 30, repMax: 45 } : measure === 'distance' ? { repMin: 20, repMax: 30 } : { repMin: 8, repMax: 10 })
         const rest = num(x.rest)
         const pe: PlanExercise = normalizeTarget(
-          { id: newId(), exerciseId: ex.id, sets: Number.isFinite(num(x.sets)) ? num(x.sets) : 3, ...range, restSec: Number.isFinite(rest) ? rest : 120 },
+          {
+            id: newId(),
+            exerciseId: ex.id,
+            sets: Number.isFinite(num(x.sets)) ? num(x.sets) : 3,
+            ...range,
+            restSec: Number.isFinite(rest) ? rest : 120,
+            ...(Number.isFinite(num(x.warmupSets)) ? { warmupSets: num(x.warmupSets) } : {}),
+          },
           measureOf(ex),
         )
         plan.exercises.push(pe)
@@ -215,7 +222,7 @@ export function claudeInstructions(exercises: Exercise[]): string {
       "name": "Beine A",
       "type": "gym",
       "exercises": [
-        { "name": "Kniebeuge", "sets": 3, "reps": "6-8", "rest": 150 },
+        { "name": "Kniebeuge", "warmupSets": 2, "sets": 3, "reps": "6-8", "rest": 150 },
         { "name": "Wandsitzen", "sets": 3, "seconds": "30-45", "rest": 60 },
         { "name": "Farmer's Walk", "sets": 3, "meters": "20-30", "rest": 90 }
       ]
@@ -245,7 +252,7 @@ export function claudeInstructions(exercises: Exercise[]): string {
 }
 
 Regeln:
-- Gym-Übungen: "reps" für Wiederholungen, "seconds" für Halteübungen, "meters" für Strecken. Bereich als "6-8" oder Zahl. "rest" = Pause in Sekunden.
+- Gym-Übungen: "reps" für Wiederholungen, "seconds" für Halteübungen, "meters" für Strecken. Bereich als "6-8" oder Zahl. "rest" = Pause in Sekunden. Optional "warmupSets" (0–5) = Aufwärmsätze vor den Arbeitssätzen; "sets" zählt nur die Arbeitssätze.
 - Ausdauer: "sport" ist "laufen", "rad" oder "schwimmen". Jeder Abschnitt hat "minutes", "seconds", "meters" oder "km". "repeat" > 1 heißt Intervalle mit "rest" dazwischen.
 - Programme: "weeks" 1–16, "start" = "diese-woche", "naechste-woche" oder Datum JJJJ-MM-TT, "days" ordnet Wochentage (mo, di, mi, do, fr, sa, so) Plänen über ihre "id" zu. Die App steigert Ausdauer automatisch (+1 Intervall bzw. +10 % pro Woche); "extraSets": true gibt im Gym alle 2 Wochen +1 Satz.
 - Nimm möglichst Übungsnamen aus meiner Liste unten (genau so geschrieben). Unbekannte Namen legt die App als eigene Übung an.

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { dateKey, formatDuration, monthGrid, startOfWeek, weekLabel } from '../../core/dates'
-import { formatNumber, formatSet, summarize } from '../../core/workout'
+import { formatNumber, formatSet, setLabels, summarize } from '../../core/workout'
 import { entryMeasure } from '../../core/measure'
 import { cardioSummary, durationSec, formatDistance, formatPace } from '../../core/cardio'
 import type { Workout } from '../../core/types'
@@ -233,20 +233,24 @@ function WorkoutDetail({ workout, onClose }: { workout: Workout | undefined; onC
         <p className={`rating-badge ${workout.rating}`}>{workout.rating === 'good' ? 'Gutes Training' : 'Nicht so gutes Training'}</p>
       )}
 
-      {workout.exercises.map((e) => (
-        <section key={e.id} className="list-section">
-          <h3 className="list-heading">{exerciseById.get(e.exerciseId)?.name ?? 'Unbekannte Übung'}</h3>
-          <ul className="list inner">
-            {e.sets.map((set, i) => (
-              <li key={set.id} className={`list-row static ${set.failure ? 'is-failure' : ''}`}>
-                <span className="row-meta">Satz {i + 1}</span>
-                <span className="row-main">{formatSet(set, entryMeasure(e))}</span>
-                {set.failure && <span className="failure-tag">Muskelversagen</span>}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+      {workout.exercises.map((e) => {
+        const labels = setLabels(e.sets)
+        return (
+          <section key={e.id} className="list-section">
+            <h3 className="list-heading">{exerciseById.get(e.exerciseId)?.name ?? 'Unbekannte Übung'}</h3>
+            <ul className="list inner">
+              {e.sets.map((set, i) => (
+                <li key={set.id} className={`list-row static ${set.warmup ? 'is-warmup' : set.failure ? 'is-failure' : ''}`}>
+                  <span className="row-meta">{set.warmup ? <span className="warmup-badge">{labels[i]}</span> : `Satz ${labels[i]}`}</span>
+                  <span className="row-main">{formatSet(set, entryMeasure(e))}</span>
+                  {set.warmup && <span className="warmup-tag">Aufwärmen</span>}
+                  {set.failure && <span className="failure-tag">Muskelversagen</span>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )
+      })}
 
       {confirm ? (
         <div className="confirm">
