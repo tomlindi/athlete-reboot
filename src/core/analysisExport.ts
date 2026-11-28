@@ -64,10 +64,11 @@ export function createAnalysisExport(
           name: exName(e.exerciseId),
           gruppe: byId.get(e.exerciseId)?.group ?? 'Sonstiges',
           gemessenIn: MEASURE_LONG[m],
+          ...(e.sets.some((s) => s.warmup) ? { hinweis: 'Aufwärmsätze zählen nicht in Sätze, Volumen und Bestwerte.' } : {}),
           ...(e.target ? { ziel: `${formatTarget(e.target, m)}, Pause ${formatRest(e.target.restSec)}`.replace(/ /g, ' ') } : {}),
           saetze: e.sets.map((s) => {
             const t = s.kg ? formatSet(s, m) : `${s.reps ?? 0}${MEASURE_UNIT[m] || ' Wdh'}`
-            return `${m === 'reps' && s.kg ? `${formatNumber(s.kg)} kg × ${s.reps ?? 0}` : t}${s.failure ? ' (Muskelversagen)' : ''}`
+            return `${m === 'reps' && s.kg ? `${formatNumber(s.kg)} kg × ${s.reps ?? 0}` : t}${s.warmup ? ' (Aufwärmsatz)' : ''}${s.failure ? ' (Muskelversagen)' : ''}`
           }),
         }
       }),

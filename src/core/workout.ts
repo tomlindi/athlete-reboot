@@ -9,8 +9,39 @@ export function createWorkout(now = Date.now(), title = 'Freies Training'): Work
   return { id: newId(), type: 'gym', title, startedAt: now, exercises: [] }
 }
 
-export function emptySet(prefill?: Pick<SetEntry, 'kg' | 'reps'>): SetEntry {
-  return { id: newId(), kg: prefill?.kg ?? null, reps: prefill?.reps ?? null, done: false, failure: false }
+export function emptySet(prefill?: Pick<SetEntry, 'kg' | 'reps'>, warmup = false): SetEntry {
+  const set: SetEntry = { id: newId(), kg: prefill?.kg ?? null, reps: prefill?.reps ?? null, done: false, failure: false }
+  return warmup ? { ...set, warmup: true } : set
+}
+
+// ---------- Aufwärmsätze ----------
+
+export const isWarmup = (s: Pick<SetEntry, 'warmup'>) => s.warmup === true
+/** Arbeitssätze: alles außer Aufwärmsätzen */
+export const workingSets = <T extends Pick<SetEntry, 'warmup'>>(sets: T[]): T[] => sets.filter((s) => !isWarmup(s))
+export const warmupSets = <T extends Pick<SetEntry, 'warmup'>>(sets: T[]): T[] => sets.filter(isWarmup)
+
+/**
+ * Anzeige-Nummer eines Satzes: Aufwärmsätze heißen „W“ (bei mehreren „W1“, „W2“),
+ * Arbeitssätze werden ohne die Aufwärmsätze durchgezählt (1, 2, 3).
+ */
+export function setLabels(sets: Pick<SetEntry, 'warmup'>[]): string[] {
+  const warmups = warmupSets(sets).length
+  let w = 0
+  let n = 0
+  return sets.map((s) => (isWarmup(s) ? (warmups > 1 ? `W${++w}` : 'W') : String(++n)))
+}
+
+/**
+ * Passender Satz vom letzten Mal für die Spalte „Letztes“ und zum Vorbefüllen:
+ * Aufwärmsätze werden mit Aufwärmsätzen verglichen, Arbeitssätze mit Arbeitssätzen.
+ */
+export function matchingPrevious(sets: Pick<SetEntry, 'warmup'>[], index: number, previous: SetEntry[]): SetEntry | undefined {
+  const set = sets[index]
+  if (!set) return undefined
+  const warm = isWarmup(set)
+  const pos = sets.slice(0, index).filter((s) => isWarmup(s) === warm).length
+  return previous.filter((p) => isWarmup(p) === warm)[pos]
 }
 
 /**
@@ -18,7 +49,7 @@ export function emptySet(prefill?: Pick<SetEntry, 'kg' | 'reps'>): SetEntry {
  * `measure`: Bei Zeit- und Strecken-Übungen speichern die Sätze Sekunden bzw. Meter statt Wiederholungen.
  */
 export function addExercise(w: Workout, exerciseId: string, previous: SetEntry[] = [], measure: Measure = 'reps'): Workout {
-  const first = previous[0]
+  const first = workingSets(previous)[0] ?? previous[0]
   const entry: ExerciseEntry = {
     id: newId(),
     exerciseId,
@@ -43,9 +74,12 @@ export function replaceExercise(w: Workout, entryId: string, exerciseId: string,
     const count = Math.max(1, e.sets.length)
     const sameMeasure = entryMeasure(e) === measure
     const { timed: _t, distance: _d, target, ...rest } = e
+    // Aufwärm- und Arbeitssätze bleiben, wie sie waren, vorbefüllt mit dem passenden Satz der neuen Übung
+    const working = workingSets(previous)
     const sets = Array.from({ length: count }, (_, i) => {
-      const p = previous[i] ?? previous[previous.length - 1]
-      return emptySet(p ? { kg: p.kg, reps: p.reps } : undefined)
+      const warm = isWarmup(e.sets[i] ?? {})
+      const p = matchingPrevious(e.sets, i, previous) ?? (warm ? undefined : working[working.length - 1])
+      return emptySet(p ? { kg: p.kg, reps: p.reps } : undefined, warm)
     })
     return { ...rest, exerciseId, ...entryFlag(measure), ...(sameMeasure && target ? { target } : {}), sets }
   })
@@ -62,15 +96,49 @@ function mapEntry(w: Workout, entryId: string, fn: (e: ExerciseEntry) => Exercis
 }
 
 /**
- * Neuer Satz: übernimmt Gewicht und Wiederholungen des vorigen Satzes in diesem Training,
- * sonst den passenden Satz vom letzten Mal.
+ * Neuer Arbeitssatz: übernimmt Gewicht und Wiederholungen des vorigen Arbeitssatzes in diesem Training,
+ * sonst den passenden Arbeitssatz vom letzten Mal.
  */
 export function addSet(w: Workout, entryId: string, previous: SetEntry[] = []): Workout {
   return mapEntry(w, entryId, (e) => {
-    const last = e.sets[e.sets.length - 1]
-    const fromPrevious = previous[e.sets.length]
+    const working = workingSets(e.sets)
+    const last = working[working.length - 1]
+    const fromPrevious = workingSets(previous)[working.length]
     const prefill = last ? { kg: last.kg, reps: last.reps } : fromPrevious
     return { ...e, sets: [...e.sets, emptySet(prefill)] }
+  })
+}
+
+/**
+ * Neuer Aufwärmsatz: kommt nach den vorhandenen Aufwärmsätzen und vor die Arbeitssätze.
+ * Vorbefüllt mit dem passenden Aufwärmsatz vom letzten Mal, sonst leer.
+ */
+export function addWarmupSet(w: Workout, entryId: string, previous: SetEntry[] = []): Workout {
+  return mapEntry(w, entryId, (e) => {
+    const count = warmupSets(e.sets).length
+    const p = warmupSets(previous)[count]
+    const set = emptySet(p ? { kg: p.kg, reps: p.reps } : undefined, true)
+    const at = e.sets.findIndex((s) => !isWarmup(s))
+    const sets = at < 0 ? [...e.sets, set] : [...e.sets.slice(0, at), set, ...e.sets.slice(at)]
+    return { ...e, sets }
+  })
+}
+
+/**
+ * Satz zum Aufwärmsatz machen oder zurück zum Arbeitssatz. Aufwärmsätze rücken dabei nach vorn,
+ * damit sie immer vor den Arbeitssätzen stehen. Muskelversagen gibt es beim Aufwärmen nicht.
+ */
+export function toggleWarmup(w: Workout, entryId: string, setId: string): Workout {
+  return mapEntry(w, entryId, (e) => {
+    const sets = e.sets.map((s): SetEntry => {
+      if (s.id !== setId) return s
+      if (isWarmup(s)) {
+        const { warmup: _w, ...rest } = s
+        return rest
+      }
+      return { ...s, warmup: true, failure: false }
+    })
+    return { ...e, sets: [...warmupSets(sets), ...workingSets(sets)] }
   })
 }
 
@@ -93,10 +161,10 @@ export function toggleDone(w: Workout, entryId: string, setId: string): Workout 
   return updateSet(w, entryId, setId, { done: !set.done, failure: set.done ? false : set.failure })
 }
 
-/** Muskelversagen markieren. Ein Satz bis zum Versagen gilt automatisch als erledigt. */
+/** Muskelversagen markieren. Ein Satz bis zum Versagen gilt automatisch als erledigt. Nicht bei Aufwärmsätzen. */
 export function toggleFailure(w: Workout, entryId: string, setId: string): Workout {
   const set = findSet(w, entryId, setId)
-  if (!set) return w
+  if (!set || isWarmup(set)) return w
   return updateSet(w, entryId, setId, { failure: !set.failure, done: set.failure ? set.done : true })
 }
 
@@ -129,25 +197,32 @@ export function restRemaining(w: Workout, now = Date.now()): number {
   return w.rest ? Math.max(0, Math.ceil((w.rest.endsAt - now) / 1000)) : 0
 }
 
+/** Pause nach einem Aufwärmsatz: höchstens 1:00 */
+export const WARMUP_REST_MAX = 60
+
+function restAfter(w: Workout, entryId: string, set: SetEntry, defaultRestSec: number): number {
+  const sec = w.exercises.find((e) => e.id === entryId)?.target?.restSec ?? defaultRestSec
+  return isWarmup(set) ? Math.min(sec, WARMUP_REST_MAX) : sec
+}
+
 /**
  * Haken setzen. Wird ein Satz dadurch erledigt, startet die Pause:
  * mit der Pausenzeit aus dem Plan, sonst mit der Standard-Pause aus den Einstellungen.
+ * Nach Aufwärmsätzen ist die Pause höchstens 1:00 lang.
  */
 export function completeSet(w: Workout, entryId: string, setId: string, defaultRestSec: number, now = Date.now()): Workout {
   const before = findSet(w, entryId, setId)
   const next = toggleDone(w, entryId, setId)
   if (!before || before.done) return next
-  const target = w.exercises.find((e) => e.id === entryId)?.target
-  return startRest(next, target?.restSec ?? defaultRestSec, now)
+  return startRest(next, restAfter(w, entryId, before, defaultRestSec), now)
 }
 
 /** Muskelversagen markieren. Wird der Satz dadurch erst erledigt, startet ebenfalls die Pause. */
 export function failSet(w: Workout, entryId: string, setId: string, defaultRestSec: number, now = Date.now()): Workout {
   const before = findSet(w, entryId, setId)
   const next = toggleFailure(w, entryId, setId)
-  if (!before || before.done || before.failure) return next
-  const target = w.exercises.find((e) => e.id === entryId)?.target
-  return startRest(next, target?.restSec ?? defaultRestSec, now)
+  if (!before || isWarmup(before) || before.done || before.failure) return next
+  return startRest(next, restAfter(w, entryId, before, defaultRestSec), now)
 }
 
 // ---------- Countdown für Zeit-Übungen ----------
@@ -187,18 +262,26 @@ export function finishHold(w: Workout, defaultRestSec: number, now = Date.now())
   return next
 }
 
-/** Erledigte Sätze und Volumen (kg × Wdh) eines Trainings. Zeit- und Strecken-Übungen zählen nicht ins Volumen. */
-export function summarize(w: Workout): { sets: number; volume: number; exercises: number } {
+/**
+ * Erledigte Arbeitssätze und Volumen (kg × Wdh) eines Trainings. Zeit- und Strecken-Übungen zählen nicht ins Volumen,
+ * Aufwärmsätze zählen nirgends mit, nur getrennt unter `warmups`.
+ */
+export function summarize(w: Workout): { sets: number; volume: number; exercises: number; warmups: number } {
   let sets = 0
   let volume = 0
+  let warmups = 0
   for (const e of w.exercises) {
     for (const s of e.sets) {
       if (!s.done) continue
+      if (isWarmup(s)) {
+        warmups++
+        continue
+      }
       sets++
       if (entryMeasure(e) === 'reps') volume += (s.kg ?? 0) * (s.reps ?? 0)
     }
   }
-  return { sets, volume, exercises: w.exercises.filter((e) => e.sets.some((s) => s.done)).length }
+  return { sets, volume, warmups, exercises: w.exercises.filter((e) => e.sets.some((s) => s.done)).length }
 }
 
 /** Beim Beenden: nicht abgehakte Sätze und leere Übungen fallen weg. */

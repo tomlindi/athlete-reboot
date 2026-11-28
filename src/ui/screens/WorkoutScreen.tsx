@@ -9,9 +9,14 @@ import { newBests } from '../../core/progress'
 import {
   addExercise,
   addSet,
+  addWarmupSet,
   cancelHold,
   completeSet,
   finishHold,
+  isWarmup,
+  matchingPrevious,
+  setLabels,
+  toggleWarmup,
   holdRemaining,
   moveExercise,
   replaceExercise,
@@ -72,7 +77,7 @@ export function WorkoutScreen({ workout }: { workout: Workout }) {
         {workout.exercises.length === 0 && (
           <section className="card glass">
             <h2 className="card-title">Los geht’s</h2>
-            <p className="card-text">Füge deine erste Übung hinzu. Gewicht und Wiederholungen vom letzten Mal werden vorausgefüllt.</p>
+            <p className="card-text">Füge deine erste Übung hinzu. Gewicht und Wiederholungen vom letzten Mal werden vorausgefüllt. Tippe auf die Satznummer, um einen Satz als Aufwärmsatz zu markieren.</p>
           </section>
         )}
 
@@ -134,6 +139,7 @@ function ExerciseCard({
   const goal = goalState(entry)
   const measure = entryMeasure(entry)
   const timed = measure === 'time'
+  const labels = setLabels(entry.sets)
 
   return (
     <section className="card glass exercise-card">
@@ -187,18 +193,23 @@ function ExerciseCard({
           key={set.id}
           entryId={entry.id}
           set={set}
-          index={i}
-          previous={previous[i]}
+          label={labels[i]}
+          previous={matchingPrevious(entry.sets, i, previous)}
           exerciseName={name}
           measure={measure}
           planned={entry.target?.repMin}
-          topReached={!!entry.target && set.done && (set.reps ?? 0) >= entry.target.repMax}
+          topReached={!!entry.target && !isWarmup(set) && set.done && (set.reps ?? 0) >= entry.target.repMax}
         />
       ))}
 
-      <button className="text-button add-set" onClick={() => updateActive((w) => addSet(w, entry.id, previous))}>
-        + Satz
-      </button>
+      <div className="add-set-row">
+        <button className="text-button add-set" onClick={() => updateActive((w) => addSet(w, entry.id, previous))}>
+          + Satz
+        </button>
+        <button className="text-button add-set warm" onClick={() => updateActive((w) => addWarmupSet(w, entry.id, previous))}>
+          + Aufwärmsatz
+        </button>
+      </div>
     </section>
   )
 }
@@ -206,7 +217,7 @@ function ExerciseCard({
 function SetRow({
   entryId,
   set,
-  index,
+  label: setLabel,
   previous,
   exerciseName,
   measure,
@@ -215,7 +226,8 @@ function SetRow({
 }: {
   entryId: string
   set: SetEntry
-  index: number
+  /** Anzeige-Nummer: „1“, „2“ … oder „W“ für Aufwärmsätze */
+  label: string
   previous?: SetEntry
   exerciseName: string
   measure: Measure
@@ -225,23 +237,31 @@ function SetRow({
   topReached: boolean
 }) {
   const { updateActive, data, active } = useStore()
-  const label = `${exerciseName}, Satz ${index + 1}`
+  const warm = isWarmup(set)
+  const label = warm ? `${exerciseName}, Aufwärmsatz${setLabel.length > 1 ? ` ${setLabel.slice(1)}` : ''}` : `${exerciseName}, Satz ${setLabel}`
   const restSec = data.settings.defaultRestSec
   const holding = active?.hold?.setId === set.id
   const timed = measure === 'time'
 
   return (
     <SwipeRow
-      className={set.failure ? 'is-failure' : ''}
-      swipeRightLabel={set.failure ? 'Kein Versagen' : 'Muskelversagen'}
+      className={warm ? 'is-warmup' : set.failure ? 'is-failure' : ''}
+      swipeRightLabel={warm ? 'Arbeitssatz' : set.failure ? 'Kein Versagen' : 'Muskelversagen'}
       onSwipeRight={() => {
         unlockSound()
-        updateActive((w) => failSet(w, entryId, set.id, restSec))
+        updateActive((w) => (warm ? toggleWarmup(w, entryId, set.id) : failSet(w, entryId, set.id, restSec)))
       }}
       onDelete={() => updateActive((w) => removeSet(w, entryId, set.id))}
     >
       <div className="set-grid set-row">
-        <span className="set-index">{index + 1}</span>
+        <button
+          className={`set-index ${warm ? 'warm' : ''}`}
+          aria-pressed={warm}
+          aria-label={warm ? `${label}: zum Arbeitssatz machen` : `${label}: als Aufwärmsatz markieren`}
+          onClick={() => updateActive((w) => toggleWarmup(w, entryId, set.id))}
+        >
+          {setLabel}
+        </button>
         <span className="set-prev">{previous ? formatSet(previous, measure) : '–'}</span>
         <NumberInput
           id={`kg-${set.id}`}
@@ -346,7 +366,7 @@ function FinishSheet({ open, workout, onClose }: { open: boolean; workout: Worko
   const summary = summarize(workout)
   // Ohne eigene Wahl gilt der Vorschlag aus den Planzielen
   const rating = chosen ?? suggestion?.rating ?? null
-  const canSave = summary.sets > 0 && rating !== null
+  const canSave = summary.sets + summary.warmups > 0 && rating !== null
 
   function close() {
     setConfirmDiscard(false)
@@ -361,8 +381,13 @@ function FinishSheet({ open, workout, onClose }: { open: boolean; workout: Worko
         <Stat value={String(summary.sets)} label="Sätze erledigt" />
         <Stat value={`${formatNumber(Math.round(summary.volume))} kg`} label="Volumen" />
       </div>
+      {summary.warmups > 0 && (
+        <p className="hint">
+          Dazu {summary.warmups === 1 ? '1 Aufwärmsatz' : `${summary.warmups} Aufwärmsätze`}. Aufwärmsätze zählen nicht in Sätze, Volumen und Bestwerte.
+        </p>
+      )}
 
-      {summary.sets === 0 ? (
+      {summary.sets + summary.warmups === 0 ? (
         <p className="empty-text">Hake mindestens einen Satz ab, um das Training zu speichern. Nicht abgehakte Sätze werden nicht gespeichert.</p>
       ) : (
         <>

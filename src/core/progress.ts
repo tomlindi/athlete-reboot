@@ -11,14 +11,16 @@ export function e1rm(kg: number, reps: number): number {
   return reps <= 1 ? kg : kg * (1 + reps / 30)
 }
 
-/** Ein Satz zählt für Bestwerte, wenn er erledigt ist und Gewicht und Wiederholungen hat. */
+// Aufwärmsätze zählen nirgends mit: nicht für Bestwerte, Kraft-Index, Sätze oder Volumen.
+
+/** Ein Satz zählt für Bestwerte, wenn er ein erledigter Arbeitssatz mit Gewicht und Wiederholungen ist. */
 function counts(s: SetEntry): s is SetEntry & { kg: number; reps: number } {
-  return s.done && s.kg !== null && s.kg > 0 && s.reps !== null && s.reps > 0
+  return s.done && !s.warmup && s.kg !== null && s.kg > 0 && s.reps !== null && s.reps > 0
 }
 
 /** Zeit- oder Strecken-Satz zählt, wenn er erledigt ist und einen Wert hat. Gewicht ist freiwillig. */
 function countsValue(s: SetEntry): boolean {
-  return s.done && s.reps !== null && s.reps > 0
+  return s.done && !s.warmup && s.reps !== null && s.reps > 0
 }
 
 const isReps = (e: ExerciseEntry) => entryMeasure(e) === 'reps'
@@ -126,7 +128,7 @@ function statsBetween(workouts: Workout[], from: number, to: number): WeekStats 
     s.trainings++
     for (const e of w.exercises)
       for (const set of e.sets) {
-        if (!set.done) continue
+        if (!set.done || set.warmup) continue
         s.sets++
         if (isReps(e)) s.volume += (set.kg ?? 0) * (set.reps ?? 0)
       }

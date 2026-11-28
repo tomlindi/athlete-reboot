@@ -56,7 +56,7 @@ describe('Anzeige', () => {
   it('Kurzfassung für den Verlauf', () => {
     const w = manualCardio({ sport: 'laufen', durationSec: 1710, distanceM: 5200 }, 0)
     expect(cardioSummary(w, formatDuration)).toBe(`5,2 km · ${formatDuration(1_710_000)} · 5:29 /km`)
-    expect(summarize(w)).toEqual({ sets: 0, volume: 0, exercises: 0 })
+    expect(summarize(w)).toEqual({ sets: 0, volume: 0, exercises: 0, warmups: 0 })
   })
 })
 

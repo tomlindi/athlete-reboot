@@ -660,6 +660,37 @@ body.sheet-open {
   color: var(--orange-text);
 }
 
+.list-row.is-warmup {
+  background: color-mix(in srgb, var(--orange) 7%, transparent);
+}
+
+.list-row.is-warmup .row-main {
+  color: var(--text-secondary);
+}
+
+.warmup-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--orange) 18%, transparent);
+  color: var(--orange-text);
+}
+
+.warmup-tag {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--orange) 18%, transparent);
+  color: var(--orange-text);
+}
+
 .failure-tag {
   flex: none;
   padding: 3px 9px;
@@ -760,10 +791,34 @@ body.sheet-open {
 }
 
 .set-index {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
   font-size: 15px;
   font-weight: 600;
   color: var(--text-secondary);
   text-align: center;
+}
+
+/* Aufwärmsatz: orangefarbenes „W“ statt Satznummer */
+.set-index.warm {
+  font-size: 13px;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--orange) 18%, transparent);
+  color: var(--orange-text);
+}
+
+.set-row .set-index {
+  position: relative;
+}
+
+/* Größere Tippfläche um das kleine Feld */
+.set-row .set-index::after {
+  content: '';
+  position: absolute;
+  inset: -8px -4px;
 }
 
 .set-prev {
@@ -834,6 +889,15 @@ body.sheet-open {
   font-weight: 600;
 }
 
+.add-set-row {
+  display: flex;
+  gap: 16px;
+}
+
+.add-set.warm {
+  color: var(--orange-text);
+}
+
 /* ---------- Wischzeile ---------- */
 
 .swipe {
@@ -880,6 +944,15 @@ body.sheet-open {
 
 .swipe.moving .swipe-content {
   background: var(--row-solid);
+}
+
+.swipe.is-warmup .swipe-content {
+  background: color-mix(in srgb, var(--orange) 7%, transparent);
+}
+
+.swipe.is-warmup.moving .swipe-content {
+  background: linear-gradient(color-mix(in srgb, var(--orange) 7%, transparent), color-mix(in srgb, var(--orange) 7%, transparent)),
+    var(--row-solid);
 }
 
 .swipe.is-failure .swipe-content {
@@ -1096,6 +1169,21 @@ body.sheet-open {
   font-size: 12px;
   font-weight: 600;
   color: var(--text-secondary);
+}
+
+.plan-warmup {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.plan-warmup .plan-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
 }
 
 .stepper {

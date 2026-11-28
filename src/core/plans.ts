@@ -1,5 +1,5 @@
 import { newId } from './ids'
-import { emptySet, previousSets } from './workout'
+import { emptySet, previousSets, warmupSets, workingSets } from './workout'
 import { entryFlag, MEASURE_MAX, MEASURE_UNIT } from './measure'
 import { moveItem } from './order'
 import type { ExerciseEntry, Measure, Plan, PlanExercise, Rating, Target, Workout } from './types'
@@ -27,7 +27,7 @@ export function addPlanExercise(plan: Plan, exerciseId: string, target: Target =
   return { ...plan, exercises: [...plan.exercises, pe] }
 }
 
-export function updatePlanExercise(plan: Plan, id: string, patch: Partial<Target>, measure: Measure = 'reps'): Plan {
+export function updatePlanExercise(plan: Plan, id: string, patch: Partial<Target & Pick<PlanExercise, 'warmupSets'>>, measure: Measure = 'reps'): Plan {
   return {
     ...plan,
     exercises: plan.exercises.map((e) => (e.id === id ? normalizeTarget({ ...e, ...patch }, measure) : e)),
@@ -69,14 +69,22 @@ export function reorderPlans(all: Plan[], groupIds: string[], from: number, to: 
   return result.flatMap((p, i) => (p.order === i ? [] : [{ ...p, order: i }]))
 }
 
-/** Hält die Werte in sinnvollen Grenzen: 1–10 Sätze, 1–50 Wdh (bzw. 1–600 s, 1–2000 m), Minimum nie über Maximum. */
-export function normalizeTarget<T extends Target>(t: T, measure: Measure = 'reps'): T {
+/** Höchstens so viele Aufwärmsätze pro Übung im Plan */
+export const MAX_WARMUP_SETS = 5
+
+/**
+ * Hält die Werte in sinnvollen Grenzen: 1–10 Sätze, 0–5 Aufwärmsätze, 1–50 Wdh (bzw. 1–600 s, 1–2000 m),
+ * Minimum nie über Maximum.
+ */
+export function normalizeTarget<T extends Target & { warmupSets?: number }>(t: T, measure: Measure = 'reps'): T {
   const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(n) || lo))
   const top = MEASURE_MAX[measure]
   const sets = clamp(t.sets, 1, 10)
   const repMin = clamp(t.repMin, 1, top)
   const repMax = Math.max(repMin, clamp(t.repMax, 1, top))
-  return { ...t, sets, repMin, repMax, restSec: clamp(t.restSec, 15, 600) }
+  const { warmupSets: warm, ...rest } = t
+  const warmups = warm === undefined ? 0 : clamp(warm, 0, MAX_WARMUP_SETS)
+  return { ...(rest as T), sets, repMin, repMax, restSec: clamp(t.restSec, 15, 600), ...(warmups > 0 ? { warmupSets: warmups } : {}) }
 }
 
 export function planSetCount(plan: Plan): number {
@@ -84,8 +92,9 @@ export function planSetCount(plan: Plan): number {
 }
 
 /**
- * Startet ein Training aus einem Plan. Jede Übung bekommt so viele Sätze wie geplant,
- * vorbefüllt mit den Werten vom letzten Mal (Satz für Satz, sonst der letzte bekannte Satz).
+ * Startet ein Training aus einem Plan. Jede Übung bekommt erst die geplanten Aufwärmsätze, dann
+ * so viele Arbeitssätze wie geplant, vorbefüllt mit den Werten vom letzten Mal: Aufwärmsätze mit
+ * den Aufwärmsätzen, Arbeitssätze mit den Arbeitssätzen (Satz für Satz, sonst der letzte bekannte Satz).
  */
 export function workoutFromPlan(
   plan: Plan,
@@ -95,16 +104,24 @@ export function workoutFromPlan(
 ): Workout {
   const exercises: ExerciseEntry[] = plan.exercises.map((pe) => {
     const prev = previousSets(history, pe.exerciseId)
+    const prevWarm = warmupSets(prev)
+    const prevWork = workingSets(prev)
     const target: Target = { sets: pe.sets, repMin: pe.repMin, repMax: pe.repMax, restSec: pe.restSec }
     return {
       id: newId(),
       exerciseId: pe.exerciseId,
       ...entryFlag(measureOf(pe.exerciseId)),
       target,
-      sets: Array.from({ length: pe.sets }, (_, i) => {
-        const p = prev[i] ?? prev[prev.length - 1]
-        return emptySet(p ? { kg: p.kg, reps: p.reps } : undefined)
-      }),
+      sets: [
+        ...Array.from({ length: pe.warmupSets ?? 0 }, (_, i) => {
+          const p = prevWarm[i]
+          return emptySet(p ? { kg: p.kg, reps: p.reps } : undefined, true)
+        }),
+        ...Array.from({ length: pe.sets }, (_, i) => {
+          const p = prevWork[i] ?? prevWork[prevWork.length - 1]
+          return emptySet(p ? { kg: p.kg, reps: p.reps } : undefined)
+        }),
+      ],
     }
   })
   return { id: newId(), type: 'gym', title: plan.name, startedAt: now, exercises, planId: plan.id }
@@ -121,7 +138,7 @@ export type GoalState = 'reached' | 'in-range' | 'open'
 export function goalState(entry: ExerciseEntry): GoalState | null {
   const t = entry.target
   if (!t) return null
-  const done = entry.sets.filter((s) => s.done)
+  const done = workingSets(entry.sets).filter((s) => s.done)
   if (done.length < t.sets) return 'open'
   const counted = done.slice(0, t.sets)
   if (counted.every((s) => (s.reps ?? 0) >= t.repMax)) return 'reached'

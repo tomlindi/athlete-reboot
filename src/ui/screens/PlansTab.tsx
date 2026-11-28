@@ -7,6 +7,7 @@ import {
   defaultTarget,
   formatRest,
   formatTarget,
+  MAX_WARMUP_SETS,
   movePlanExerciseTo,
   planSetCount,
   removePlanExercise,
@@ -365,6 +366,7 @@ function PlanExerciseRow({
         <div className="row-main">
           <span className="row-title">{name}</span>
           <span className="row-sub">
+            {pe.warmupSets ? `${pe.warmupSets} W + ` : ''}
             {formatTarget(pe, measure)} · Pause {formatRest(pe.restSec)}
           </span>
         </div>
@@ -406,6 +408,25 @@ function PlanExerciseRow({
             ))}
           </select>
         </label>
+      </div>
+
+      <div className="plan-warmup">
+        <span className="plan-label">
+          <span className="warmup-badge" aria-hidden="true">W</span> Aufwärmsätze
+        </span>
+        <div className="stepper">
+          <button aria-label="Ein Aufwärmsatz weniger" disabled={!pe.warmupSets} onClick={() => onChange({ warmupSets: (pe.warmupSets ?? 0) - 1 })}>
+            <Minus strokeWidth={2.3} />
+          </button>
+          <span className="stepper-value">{pe.warmupSets ?? 0}</span>
+          <button
+            aria-label="Ein Aufwärmsatz mehr"
+            disabled={(pe.warmupSets ?? 0) >= MAX_WARMUP_SETS}
+            onClick={() => onChange({ warmupSets: (pe.warmupSets ?? 0) + 1 })}
+          >
+            <Plus strokeWidth={2.3} />
+          </button>
+        </div>
       </div>
     </section>
   )

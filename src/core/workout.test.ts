@@ -100,6 +100,6 @@ describe('finishWorkout und summarize', () => {
     expect(done.exercises).toHaveLength(1)
     expect(done.exercises[0].sets).toHaveLength(1)
     expect(done.endedAt).toBe(60_000)
-    expect(summarize(done)).toEqual({ sets: 1, volume: 500, exercises: 1 })
+    expect(summarize(done)).toEqual({ sets: 1, volume: 500, exercises: 1, warmups: 0 })
   })
 })
