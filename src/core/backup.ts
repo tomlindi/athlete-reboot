@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, type Backup, type Exercise, type Plan, type Program, type RestDay, type Settings, type Workout } from './types'
+import { DEFAULT_SETTINGS, type Backup, type Exercise, type HealthDay, type Plan, type Program, type RestDay, type Settings, type Workout } from './types'
 
 export function createBackup(data: {
   exercises: Exercise[]
@@ -6,6 +6,7 @@ export function createBackup(data: {
   restDays: RestDay[]
   plans: Plan[]
   programs?: Program[]
+  health?: HealthDay[]
   settings: Settings
 }, now = new Date()): Backup {
   return {
@@ -17,6 +18,7 @@ export function createBackup(data: {
     restDays: data.restDays,
     plans: data.plans,
     programs: data.programs ?? [],
+    health: data.health ?? [],
     settings: data.settings,
   }
 }
@@ -50,6 +52,7 @@ export function parseBackup(text: string): Backup {
     restDays: b.restDays,
     plans: Array.isArray(b.plans) ? b.plans : [],
     programs: Array.isArray(b.programs) ? b.programs : [],
+    ...(Array.isArray(b.health) ? { health: b.health } : {}),
     settings: { ...DEFAULT_SETTINGS, ...(b.settings ?? {}) },
   }
 }

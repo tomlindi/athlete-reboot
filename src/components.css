@@ -2103,3 +2103,175 @@ body.sheet-open {
 .rating-dot.gym {
   background: var(--accent);
 }
+
+/* ---------- Erholung (Garmin) ----------
+   Schlafphasen: Farben auf Unterscheidbarkeit geprüft, dazu immer Name und Dauer */
+:root {
+  --sleep-deep: #5856d6;
+  --sleep-light: #1d9bd1;
+  --sleep-rem: #c2529b;
+  --sleep-awake: #d97a00;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --sleep-deep: #6c69f2;
+    --sleep-light: #25a5cf;
+    --sleep-rem: #d0609f;
+    --sleep-awake: #d08010;
+  }
+}
+
+.recovery {
+  --accent: var(--indigo);
+  --accent-text: var(--indigo-text);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+
+.sync-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sync-row .button {
+  flex: none;
+  gap: 6px;
+  min-height: 44px;
+}
+
+.sync-row svg {
+  width: 16px;
+  height: 16px;
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
+}
+
+.hero-value {
+  margin: 0;
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.15;
+  font-variant-numeric: proportional-nums;
+}
+
+.score {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.score strong {
+  font-size: 20px;
+  color: var(--text);
+}
+
+.recovery .card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.recovery .card > *,
+.recovery .card-title {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.sleep-bar {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.sleep-bar span {
+  flex-basis: 0;
+  min-width: 3px;
+}
+
+.deep {
+  background: var(--sleep-deep);
+}
+.light {
+  background: var(--sleep-light);
+}
+.rem {
+  background: var(--sleep-rem);
+}
+.awake {
+  background: var(--sleep-awake);
+}
+
+.sleep-legend {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 15px;
+}
+
+.sleep-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sleep-legend strong {
+  margin-left: auto;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sleep-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.battery {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--inner);
+  overflow: hidden;
+}
+
+.battery div {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.stat-row.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.stat-value small {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}

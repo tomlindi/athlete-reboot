@@ -219,6 +219,8 @@ export interface Workout {
   program?: { programId: string; week: number; weekday: number }
   /** Nur bei type = 'cardio'. Bei beendeten Einheiten ist endedAt − startedAt die Bewegungszeit. Plan-Läufe tragen `planId`. */
   cardio?: CardioData
+  /** Garmin-Aktivität, aus der die Einheit stammt oder ergänzt wurde */
+  garminId?: string
   /** Laufende Pause. Gespeichert als Endzeitpunkt, damit sie App-Wechsel und Neustart übersteht. */
   rest?: RestTimer
   /** Laufender Countdown einer Zeit-Übung */
@@ -243,6 +245,38 @@ export interface HoldTimer {
 export interface RestDay {
   /** Lokales Datum im Format JJJJ-MM-TT */
   date: string
+}
+
+/** Erholungswerte eines Tages von Garmin. Schlaf und HRV gehören zur Nacht, die an diesem Tag endet. */
+export interface HealthDay {
+  /** Lokales Datum im Format JJJJ-MM-TT */
+  date: string
+  sleepMin?: number
+  deepMin?: number
+  remMin?: number
+  lightMin?: number
+  awakeMin?: number
+  napMin?: number
+  sleepScore?: number
+  /** Nachtdurchschnitt in ms */
+  hrv?: number
+  /** Persönlicher Normalbereich, von Garmin nach einigen Wochen berechnet */
+  hrvLow?: number
+  hrvHigh?: number
+  restingHr?: number
+  batteryMax?: number
+  batteryMin?: number
+  batteryNow?: number
+  stress?: number
+  steps?: number
+  activeKcal?: number
+}
+
+/** Zugang zum eigenen Garmin-Worker. Bleibt auf dem Gerät: nicht im Backup und nicht im Export. */
+export interface GarminConnection {
+  url: string
+  code: string
+  lastSync?: number
 }
 
 export type Background = 'ruhig' | 'blau-lila' | 'logo' | 'hauch'
@@ -270,5 +304,7 @@ export interface Backup {
   plans: Plan[]
   /** Ab 0.11. Ältere Backups haben keine Programme. */
   programs?: Program[]
+  /** Ab 0.15. Fehlt in älteren Backups. */
+  health?: HealthDay[]
   settings: Settings
 }

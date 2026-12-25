@@ -7,13 +7,21 @@ import { createWorkout, finishWorkout } from '../core/workout'
 import { measureOf } from '../core/measure'
 import { finishCardio, manualCardio, startCardio, type CardioInput } from '../core/cardio'
 import { startCardioPlan } from '../core/cardioPlan'
-import type { Background, Backup, Exercise, Measure, MuscleGroup, Plan, Program, Rating, Settings, Sport, Workout } from '../core/types'
+import type { Background, Backup, Exercise, GarminConnection, Measure, MuscleGroup, Plan, Program, Rating, Settings, Sport, Workout } from '../core/types'
 import { startProgramSession } from '../core/program'
 import type { ImportPreview } from '../core/planImport'
+import { fetchGarmin, mergeActivities, mergeHealth, parseHealth } from '../core/garmin'
 import * as db from '../storage/db'
 
 // Zentraler Zustand der App. Jede Änderung wird sofort auf dem Gerät gespeichert,
 // damit ein laufendes Training auch das Schließen der App übersteht.
+
+export interface GarminSyncResult {
+  added: number
+  completed: number
+  unsupported: number
+  problems: number
+}
 
 interface Store {
   data: db.AppData
@@ -36,6 +44,9 @@ interface Store {
   reorderPlans: (groupIds: string[], from: number, to: number) => void
   deletePlan: (id: string) => void
   importLifeDashboard: (text: string) => Promise<ImportResult>
+  /** Holt neue Garmin-Daten. Mit `connection` wird eine neue Verbindung geprüft und erst bei Erfolg gespeichert. */
+  syncGarmin: (connection?: GarminConnection) => Promise<GarminSyncResult>
+  disconnectGarmin: () => void
   updateActive: (fn: (w: Workout) => Workout) => void
   finishActive: (rating: Rating) => void
   discardActive: () => void
@@ -63,6 +74,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [loadError, setLoadError] = useState<string | null>(null)
   // Die Referenz ist die aktuelle Wahrheit, auch wenn mehrere Änderungen vor dem nächsten Rendern kommen.
   const ref = useRef<db.AppData | null>(null)
+
+  const syncing = useRef<Promise<GarminSyncResult> | null>(null)
 
   useEffect(() => {
     db.loadAll()
@@ -222,10 +235,47 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         db.deleteWorkout(a.id).catch(report)
       },
 
+      syncGarmin(connection) {
+        const run = async () => {
+          const c = connection ?? current().garmin
+          if (!c) throw new Error('Keine Garmin-Verbindung')
+          const now = Date.now()
+          const raw = await fetchGarmin(c, now)
+          // Stand nach dem Abruf nehmen: währenddessen kann sich etwas geändert haben
+          const d = current()
+          if (!connection && !d.garmin) throw new Error('Verbindung getrennt')
+          const health = mergeHealth(d.health, parseHealth(raw))
+          const { changed, ...counts } = mergeActivities(d.workouts, raw.aktivitaeten, d.garminIgnored)
+          const byId = new Map(changed.map((w) => [w.id, w]))
+          const known = new Set(d.workouts.map((w) => w.id))
+          const garmin = { ...c, lastSync: now }
+          apply({
+            ...d,
+            health,
+            garmin,
+            workouts: [...d.workouts.map((w) => byId.get(w.id) ?? w), ...changed.filter((w) => !known.has(w.id))],
+          })
+          await db.saveGarminSync(garmin, health, changed).catch(report)
+          return { ...counts, problems: raw.probleme?.length ?? 0 }
+        }
+        // Nie zwei Abgleiche gleichzeitig, sonst entstehen doppelte Einheiten
+        const next = (syncing.current ?? Promise.resolve()).catch(() => undefined).then(run)
+        syncing.current = next
+        return next
+      },
+
+      disconnectGarmin() {
+        apply({ ...current(), garmin: null })
+        db.deleteGarminConnection().catch(report)
+      },
+
       deleteWorkout(id) {
         const d = current()
-        apply({ ...d, workouts: d.workouts.filter((w) => w.id !== id) })
+        const garminId = d.workouts.find((w) => w.id === id)?.garminId
+        const garminIgnored = garminId ? [...d.garminIgnored, garminId] : d.garminIgnored
+        apply({ ...d, garminIgnored, workouts: d.workouts.filter((w) => w.id !== id) })
         db.deleteWorkout(id).catch(report)
+        if (garminId) db.saveGarminIgnored(garminIgnored).catch(report)
       },
 
       toggleRestDay(date) {

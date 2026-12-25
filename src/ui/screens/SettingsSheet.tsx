@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { backupFileName, BackupError, parseBackup } from '../../core/backup'
 import { LifeDashboardImportError } from '../../core/lifeDashboard'
@@ -9,9 +9,12 @@ import { saveJsonFile } from '../../storage/files'
 import { analysisFileName, createAnalysisExport } from '../../core/analysisExport'
 import { useStore } from '../store'
 import { ExerciseForm, groupExercises } from './ExercisePicker'
+import { GarminPage } from './GarminPage'
 import { PlanImportPage } from './PlanImport'
 
-type Page = 'main' | 'exercises' | 'import'
+export type SettingsPage = 'main' | 'exercises' | 'import' | 'garmin'
+
+const TITLES: Record<SettingsPage, string> = { main: 'Einstellungen', exercises: 'Übungen', import: 'Pläne importieren', garmin: 'Garmin' }
 
 const BACKGROUNDS: { value: Background; label: string; sub: string }[] = [
   { value: 'ruhig', label: 'Ganz ruhig', sub: 'Kein Farbschimmer' },
@@ -20,8 +23,12 @@ const BACKGROUNDS: { value: Background; label: string; sub: string }[] = [
   { value: 'hauch', label: 'Blau mit Himbeer-Hauch', sub: 'Leiser Bezug zum Logo' },
 ]
 
-export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const [page, setPage] = useState<Page>('main')
+export function SettingsSheet({ start, onClose }: { start: SettingsPage | null; onClose: () => void }) {
+  const [page, setPage] = useState<SettingsPage>('main')
+
+  useEffect(() => {
+    if (start) setPage(start)
+  }, [start])
 
   function close() {
     setPage('main')
@@ -30,8 +37,8 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
 
   return (
     <Sheet
-      open={open}
-      title={page === 'main' ? 'Einstellungen' : page === 'import' ? 'Pläne importieren' : 'Übungen'}
+      open={start !== null}
+      title={TITLES[page]}
       onClose={close}
       leading={
         page !== 'main' && (
@@ -43,9 +50,11 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
       }
     >
       {page === 'main' ? (
-        <MainPage onExercises={() => setPage('exercises')} onImport={() => setPage('import')} />
+        <MainPage onExercises={() => setPage('exercises')} onImport={() => setPage('import')} onGarmin={() => setPage('garmin')} />
       ) : page === 'import' ? (
         <PlanImportPage />
+      ) : page === 'garmin' ? (
+        <GarminPage />
       ) : (
         <ExercisesPage />
       )}
@@ -53,7 +62,7 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
   )
 }
 
-function MainPage({ onExercises, onImport }: { onExercises: () => void; onImport: () => void }) {
+function MainPage({ onExercises, onImport, onGarmin }: { onExercises: () => void; onImport: () => void; onGarmin: () => void }) {
   const { data, setBackground, updateSettings } = useStore()
   const visibleCount = data.exercises.filter((e) => !e.hidden).length
 
@@ -122,6 +131,19 @@ function MainPage({ onExercises, onImport }: { onExercises: () => void; onImport
             <button className="list-row" onClick={onExercises}>
               <span className="row-main">Übungen</span>
               <span className="row-meta">{visibleCount} aktiv</span>
+              <ChevronRight className="chevron" strokeWidth={2} aria-hidden="true" />
+            </button>
+          </li>
+        </ul>
+      </section>
+
+      <section className="list-section">
+        <h3 className="list-heading">Uhr</h3>
+        <ul className="list inner">
+          <li>
+            <button className="list-row" onClick={onGarmin}>
+              <span className="row-main">Garmin</span>
+              <span className="row-meta">{data.garmin ? 'Verbunden' : 'Nicht verbunden'}</span>
               <ChevronRight className="chevron" strokeWidth={2} aria-hidden="true" />
             </button>
           </li>

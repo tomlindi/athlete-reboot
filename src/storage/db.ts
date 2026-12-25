@@ -1,6 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
 import { markTimedEntries, mergeDefaultExercises } from '../core/exercises'
-import { DEFAULT_SETTINGS, type Backup, type Exercise, type Plan, type Program, type RestDay, type Settings, type Workout } from '../core/types'
+import { DEFAULT_SETTINGS, type Backup, type Exercise, type GarminConnection, type HealthDay, type Plan, type Program, type RestDay, type Settings, type Workout } from '../core/types'
 
 // Speicher-Schicht: alle Daten liegen auf dem Gerät in IndexedDB.
 // Die App spricht nur über diese Funktionen mit dem Speicher, damit er später austauschbar ist.
@@ -12,16 +12,20 @@ interface AthleteDB extends DBSchema {
   settings: { key: string; value: Settings }
   plans: { key: string; value: Plan }
   programs: { key: string; value: Program }
+  health: { key: string; value: HealthDay }
+  garmin: { key: string; value: GarminConnection | string[] }
 }
 
 const DB_NAME = 'athlete-reboot'
 const SETTINGS_KEY = 'app'
+const GARMIN_KEY = 'verbindung'
+const GARMIN_IGNORED = 'geloescht'
 
 let dbPromise: Promise<IDBPDatabase<AthleteDB>> | null = null
 
 function db() {
-  // Version 2 (Schritt 7) ergänzt die Pläne, Version 3 (0.11) die Programme. Vorhandene Daten bleiben erhalten.
-  dbPromise ??= openDB<AthleteDB>(DB_NAME, 3, {
+  // Version 2 (Schritt 7) ergänzt die Pläne, Version 3 (0.11) die Programme, Version 4 (0.15) Garmin. Vorhandene Daten bleiben erhalten.
+  dbPromise ??= openDB<AthleteDB>(DB_NAME, 4, {
     upgrade(d, oldVersion) {
       if (oldVersion < 1) {
         d.createObjectStore('exercises', { keyPath: 'id' })
@@ -36,6 +40,10 @@ function db() {
       if (oldVersion < 3) {
         d.createObjectStore('programs', { keyPath: 'id' })
       }
+      if (oldVersion < 4) {
+        d.createObjectStore('health', { keyPath: 'date' })
+        d.createObjectStore('garmin')
+      }
     },
   })
   return dbPromise
@@ -47,19 +55,27 @@ export interface AppData {
   restDays: RestDay[]
   plans: Plan[]
   programs: Program[]
+  /** Nach Datum sortiert */
+  health: HealthDay[]
+  garmin: GarminConnection | null
+  /** Gelöschte Garmin-Einheiten, damit der Abgleich sie nicht zurückholt */
+  garminIgnored: string[]
   settings: Settings
 }
 
 /** Lädt alles beim Start. Fehlende Standard-Übungen werden ergänzt. */
 export async function loadAll(): Promise<AppData> {
   const d = await db()
-  const [storedExercises, workouts, restDays, plans, programs, settings] = await Promise.all([
+  const [storedExercises, workouts, restDays, plans, programs, settings, health, garmin, garminIgnored] = await Promise.all([
     d.getAll('exercises'),
     d.getAll('workouts'),
     d.getAll('restDays'),
     d.getAll('plans'),
     d.getAll('programs'),
     d.get('settings', SETTINGS_KEY),
+    d.getAll('health'),
+    d.get('garmin', GARMIN_KEY),
+    d.get('garmin', GARMIN_IGNORED),
   ])
   const exercises = mergeDefaultExercises(storedExercises)
   const changedExercises = exercises.filter((e, i) => e !== storedExercises[i])
@@ -80,6 +96,9 @@ export async function loadAll(): Promise<AppData> {
     restDays,
     plans,
     programs: programs.sort((a, b) => a.startDate.localeCompare(b.startDate)),
+    health,
+    garmin: (garmin as GarminConnection | undefined) ?? null,
+    garminIgnored: (garminIgnored as string[] | undefined) ?? [],
     settings: { ...DEFAULT_SETTINGS, ...settings },
   }
 }
@@ -124,6 +143,26 @@ export async function putMany(data: { exercises: Exercise[]; plans: Plan[]; work
   ])
 }
 
+/** Speichert einen Garmin-Abgleich. Ganz oder gar nicht. */
+export async function saveGarminSync(connection: GarminConnection, health: HealthDay[], workouts: Workout[]) {
+  const d = await db()
+  const tx = d.transaction(['garmin', 'health', 'workouts'], 'readwrite')
+  await Promise.all([
+    tx.objectStore('garmin').put(connection, GARMIN_KEY),
+    ...health.map((h) => tx.objectStore('health').put(h)),
+    ...workouts.map((w) => tx.objectStore('workouts').put(w)),
+    tx.done,
+  ])
+}
+
+export async function deleteGarminConnection() {
+  await (await db()).delete('garmin', GARMIN_KEY)
+}
+
+export async function saveGarminIgnored(ids: string[]) {
+  await (await db()).put('garmin', ids, GARMIN_IGNORED)
+}
+
 export async function setRestDay(date: string, isRest: boolean) {
   const d = await db()
   if (isRest) await d.put('restDays', { date })
@@ -137,17 +176,20 @@ export async function saveSettings(s: Settings) {
 /** Ersetzt alle Daten durch ein Backup. Läuft in einer Transaktion: ganz oder gar nicht. */
 export async function replaceAll(b: Backup) {
   const d = await db()
-  const tx = d.transaction(['exercises', 'workouts', 'restDays', 'plans', 'programs', 'settings'], 'readwrite')
+  const tx = d.transaction(['exercises', 'workouts', 'restDays', 'plans', 'programs', 'health', 'settings'], 'readwrite')
   await Promise.all([
     tx.objectStore('exercises').clear(),
     tx.objectStore('workouts').clear(),
     tx.objectStore('restDays').clear(),
     tx.objectStore('plans').clear(),
     tx.objectStore('programs').clear(),
+    // Ältere Backups kennen keine Garmin-Werte: vorhandene dann behalten
+    ...(b.health ? [tx.objectStore('health').clear()] : []),
   ])
   await Promise.all([
     ...b.plans.map((p) => tx.objectStore('plans').put(p)),
     ...(b.programs ?? []).map((p) => tx.objectStore('programs').put(p)),
+    ...(b.health ?? []).map((h) => tx.objectStore('health').put(h)),
     ...mergeDefaultExercises(b.exercises).map((e) => tx.objectStore('exercises').put(e)),
     ...b.workouts.map((w) => tx.objectStore('workouts').put(w)),
     ...b.restDays.map((r) => tx.objectStore('restDays').put(r)),

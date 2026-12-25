@@ -5,7 +5,7 @@ import { formatRest, formatTarget } from './plans'
 import { bestSession, exerciseSessions, strengthIndex, trainedExerciseIds, weekComparison } from './progress'
 import { programStatus, WEEKDAYS_LONG } from './program'
 import { formatNumber, formatSet } from './workout'
-import type { Exercise, Plan, Program, Workout } from './types'
+import type { Exercise, HealthDay, Plan, Program, Workout } from './types'
 
 // Auswertungsdatei für Claude: alles lesbar (Namen statt IDs, Datum, „80 kg × 8“), damit Claude
 // ohne Umrechnen analysieren kann. Ersetzt nicht das Backup; zurückspielen geht nur mit dem Backup.
@@ -23,7 +23,7 @@ export function analysisFileName(now = new Date()): string {
 }
 
 export function createAnalysisExport(
-  data: { exercises: Exercise[]; workouts: Workout[]; plans: Plan[]; programs: Program[] },
+  data: { exercises: Exercise[]; workouts: Workout[]; plans: Plan[]; programs: Program[]; health?: HealthDay[] },
   version: string,
   now = Date.now(),
 ) {
@@ -110,6 +110,21 @@ export function createAnalysisExport(
         ...(s.distanceM ? { distanz: formatDistance(s.sport, s.distanceM).replace(/ /g, ' ') } : {}),
       })),
     },
+    ...(data.health?.length
+      ? {
+          erholungLetzte28Tage: data.health.slice(-28).map((h) => ({
+            datum: h.date,
+            schlafMinuten: h.sleepMin,
+            schlafwert: h.sleepScore,
+            nickerchenMinuten: h.napMin,
+            hrvMs: h.hrv,
+            ruhepuls: h.restingHr,
+            bodyBatteryMax: h.batteryMax,
+            stress: h.stress,
+            schritte: h.steps,
+          })),
+        }
+      : {}),
     bestwerte,
     trainings,
     plaene: data.plans

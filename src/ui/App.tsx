@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { CalendarDays, Dumbbell, ListChecks, Settings, TrendingUp, type LucideIcon } from 'lucide-react'
+import { CalendarDays, Dumbbell, ListChecks, Moon, Settings, TrendingUp, type LucideIcon } from 'lucide-react'
 import { HistoryTab } from './screens/HistoryTab'
 import { PlansTab } from './screens/PlansTab'
 import { ProgressTab } from './screens/ProgressTab'
-import { SettingsSheet } from './screens/SettingsSheet'
+import { RecoveryTab } from './screens/RecoveryTab'
+import { SettingsSheet, type SettingsPage } from './screens/SettingsSheet'
 import { TrainingStart } from './screens/TrainingTab'
 import { WorkoutScreen } from './screens/WorkoutScreen'
 import { CardioScreen } from './screens/CardioScreen'
@@ -11,13 +12,14 @@ import { StoreProvider, useStore } from './store'
 import { playRestEnd } from './sound'
 import { finishHold, stopRest } from '../core/workout'
 
-type TabId = 'training' | 'plans' | 'history' | 'progress'
+type TabId = 'training' | 'plans' | 'history' | 'progress' | 'recovery'
 
 const TABS: { id: TabId; label: string; Icon: LucideIcon }[] = [
   { id: 'training', label: 'Training', Icon: Dumbbell },
   { id: 'plans', label: 'Pläne', Icon: ListChecks },
   { id: 'history', label: 'Verlauf', Icon: CalendarDays },
   { id: 'progress', label: 'Fortschritt', Icon: TrendingUp },
+  { id: 'recovery', label: 'Erholung', Icon: Moon },
 ]
 
 const today = new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())
@@ -108,7 +110,7 @@ function Shell() {
   useRestEnd()
   useHoldEnd()
   const [tab, setTab] = useState<TabId>('training')
-  const [settings, setSettings] = useState(false)
+  const [settings, setSettings] = useState<SettingsPage | null>(null)
   const current = TABS.find((t) => t.id === tab)!
   const showWorkout = tab === 'training' && active
 
@@ -143,7 +145,7 @@ function Shell() {
               <p className="eyebrow">{today}</p>
               <h1 className="page-title">{current.label}</h1>
             </div>
-            <button className="round-button glass" aria-label="Einstellungen" onClick={() => setSettings(true)}>
+            <button className="round-button glass" aria-label="Einstellungen" onClick={() => setSettings('main')}>
               <Settings strokeWidth={2} />
             </button>
           </header>
@@ -152,6 +154,7 @@ function Shell() {
           {tab === 'history' && <HistoryTab />}
           {tab === 'plans' && <PlansTab />}
           {tab === 'progress' && <ProgressTab />}
+          {tab === 'recovery' && <RecoveryTab onConnect={() => setSettings('garmin')} />}
         </main>
       )}
 
@@ -165,7 +168,7 @@ function Shell() {
         ))}
       </nav>
 
-      <SettingsSheet open={settings} onClose={() => setSettings(false)} />
+      <SettingsSheet start={settings} onClose={() => setSettings(null)} />
     </div>
   )
 }
