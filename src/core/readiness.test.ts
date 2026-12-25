@@ -14,24 +14,24 @@ const gym = (day: number, minutes = 60): Workout => {
 
 describe('readiness', () => {
   it('gibt Gas, wenn Schlaf und HRV gut sind', () => {
-    expect(run()).toEqual({ level: 'go', reasons: ['Schlaf gut (84)', 'HRV im Normalbereich'] })
+    expect(run()).toEqual({ level: 'go', reason: 'Gut geschlafen und HRV im Normalbereich' })
   })
 
   it('bleibt bei einem einzelnen Warnzeichen auf normal und nennt nur dieses', () => {
-    expect(run({ sleepMin: 340 })).toEqual({ level: 'normal', reasons: ['Nur 5:40 h Schlaf'] })
+    expect(run({ sleepMin: 340 })).toEqual({ level: 'normal', reason: 'Wenig Schlaf' })
     expect(run({ sleepScore: 70 })?.level).toBe('normal')
   })
 
   it('macht locker bei zwei Warnzeichen oder einem deutlichen', () => {
-    expect(run({ sleepMin: 340, hrv: 45 })).toEqual({ level: 'easy', reasons: ['Nur 5:40 h Schlaf', 'HRV 45, normal 48–66'] })
+    expect(run({ sleepMin: 340, hrv: 45 })).toEqual({ level: 'easy', reason: 'Wenig Schlaf und HRV unter normal' })
     expect(run({ sleepMin: 280 })?.level).toBe('easy')
-    expect(run({ restingHr: 61 })).toEqual({ level: 'easy', reasons: ['Ruhepuls 9 über deinem Schnitt'] })
+    expect(run({ restingHr: 61 })).toEqual({ level: 'easy', reason: 'Ruhepuls 9 höher als sonst' })
   })
 
   it('zählt lange Einheiten gestern und viele Tage am Stück', () => {
     expect(run({}, [gym(8, 60)])?.level).toBe('go')
-    expect(run({}, [gym(8, 130)])?.reasons).toEqual(['Gestern 2:10 h trainiert'])
-    expect(run({}, [5, 6, 7, 8].map((d) => gym(d)))?.reasons).toEqual(['4 Tage am Stück trainiert'])
+    expect(run({}, [gym(8, 130)])?.reason).toBe('Gestern 2:10 h trainiert')
+    expect(run({}, [5, 6, 7, 8].map((d) => gym(d)))?.reason).toBe('4 Tage am Stück trainiert')
   })
 
   it('urteilt nicht ohne Werte der letzten Nacht', () => {

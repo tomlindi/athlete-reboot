@@ -1,5 +1,5 @@
 import { dateKey, shortDuration } from './dates'
-import { sleepScoreLabel, weekAverage } from './garmin'
+import { weekAverage } from './garmin'
 import type { HealthDay, Workout } from './types'
 
 // Tagesform: Faustregel aus Schlaf, HRV, Ruhepuls und den letzten Trainings. Kein geprüfter Messwert
@@ -13,7 +13,8 @@ export const LEVEL_TEXT: Record<Level, string> = { go: 'Gib Gas', normal: 'Norma
 
 export interface Readiness {
   level: Level
-  reasons: string[]
+  /** Ganzer Satz, z. B. „Wenig Schlaf und HRV unter normal“ */
+  reason: string
 }
 
 interface Signal {
@@ -26,33 +27,31 @@ interface Signal {
 function sleepSignal(day: HealthDay): Signal | null {
   const { sleepMin, sleepScore } = day
   if (!sleepMin) return null
-  const time = shortDuration(sleepMin * 60_000)
-  if (sleepMin < 360) return { warn: sleepMin < 300 ? 2 : 1, text: `Nur ${time} Schlaf` }
-  if (sleepScore && sleepScore < 60) return { warn: 1, text: `Schlechter Schlaf (${sleepScore})` }
+  if (sleepMin < 360) return sleepMin < 300 ? { warn: 2, text: 'sehr wenig Schlaf' } : { warn: 1, text: 'wenig Schlaf' }
+  if (sleepScore && sleepScore < 60) return { warn: 1, text: 'schlecht geschlafen' }
   const good = sleepScore ? sleepScore >= 80 : sleepMin >= 450
-  return { warn: 0, good, text: sleepScore ? `Schlaf ${sleepScoreLabel(sleepScore).toLowerCase()} (${sleepScore})` : `${time} Schlaf` }
+  return { warn: 0, good, text: good ? 'gut geschlafen' : 'Schlaf okay' }
 }
 
 function hrvSignal(day: HealthDay, days: HealthDay[]): Signal | null {
   if (!day.hrv) return null
-  const value = Math.round(day.hrv)
   if (day.hrvLow && day.hrvHigh) {
-    if (day.hrv < day.hrvLow) return { warn: day.hrv < day.hrvLow * 0.85 ? 2 : 1, text: `HRV ${value}, normal ${day.hrvLow}–${day.hrvHigh}` }
-    if (day.hrv > day.hrvHigh) return { warn: 0, text: `HRV ${value}, über normal` }
+    if (day.hrv < day.hrvLow) return day.hrv < day.hrvLow * 0.85 ? { warn: 2, text: 'HRV deutlich unter normal' } : { warn: 1, text: 'HRV unter normal' }
+    if (day.hrv > day.hrvHigh) return { warn: 0, text: 'HRV über normal' }
     return { warn: 0, good: true, text: 'HRV im Normalbereich' }
   }
   // Noch kein Normalbereich von Garmin: mit dem eigenen 7-Tage-Schnitt vergleichen
   const average = weekAverage(days, day.date, 'hrv')
   if (average === null) return null
-  if (day.hrv < average * 0.85) return { warn: day.hrv < average * 0.7 ? 2 : 1, text: `HRV ${value}, Schnitt ${Math.round(average)}` }
-  return { warn: 0, good: true, text: 'HRV wie gewohnt' }
+  if (day.hrv < average * 0.85) return { warn: day.hrv < average * 0.7 ? 2 : 1, text: 'HRV niedriger als sonst' }
+  return { warn: 0, good: true, text: 'HRV wie sonst' }
 }
 
 function pulseSignal(day: HealthDay, days: HealthDay[]): Signal | null {
   const average = weekAverage(days, day.date, 'restingHr')
   if (!day.restingHr || average === null) return null
   const more = Math.round(day.restingHr - average)
-  return more >= 5 ? { warn: more >= 8 ? 2 : 1, text: `Ruhepuls ${more} über deinem Schnitt` } : null
+  return more >= 5 ? { warn: more >= 8 ? 2 : 1, text: `Ruhepuls ${more} höher als sonst` } : null
 }
 
 /** Lange oder sehr harte Einheiten gestern, oder viele Trainingstage am Stück. */
@@ -73,9 +72,15 @@ function trainingSignal(workouts: Workout[], now: number): Signal | null {
   if (streak >= 4) return { warn: 1, text: `${streak} Tage am Stück trainiert` }
   const yesterday = dayBefore(1)
   const time = yesterday.reduce((sum, w) => sum + w.endedAt! - w.startedAt, 0)
-  if (time >= 120 * 60_000) return { warn: 1, text: `Gestern ${shortDuration(time)} trainiert` }
-  if (yesterday.some((w) => (w.cardio?.rpe ?? 0) >= 9)) return { warn: 1, text: 'Gestern sehr harte Einheit' }
+  if (time >= 120 * 60_000) return { warn: 1, text: `gestern ${shortDuration(time)} trainiert` }
+  if (yesterday.some((w) => (w.cardio?.rpe ?? 0) >= 9)) return { warn: 1, text: 'gestern sehr harte Einheit' }
   return null
+}
+
+/** „a, b und c“, vorne groß */
+function sentence(parts: string[]): string {
+  const text = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} und ${parts[parts.length - 1]}` : parts[0]
+  return text[0].toUpperCase() + text.slice(1)
 }
 
 /** Null, solange Schlaf und HRV der letzten Nacht fehlen: alte Werte sagen nichts über heute. */
@@ -90,5 +95,5 @@ export function readiness(days: HealthDay[], workouts: Workout[], now = Date.now
   const warnings = signals.filter((s) => s.warn > 0)
   const points = warnings.reduce((sum, s) => sum + s.warn, 0)
   const level: Level = points >= 2 ? 'easy' : points === 0 && sleep?.good && hrv?.good ? 'go' : 'normal'
-  return { level, reasons: (warnings.length > 0 ? warnings : signals).map((s) => s.text) }
+  return { level, reason: sentence((warnings.length > 0 ? warnings : signals).map((s) => s.text)) }
 }

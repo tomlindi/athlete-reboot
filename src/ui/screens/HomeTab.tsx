@@ -1,4 +1,4 @@
-import { Activity, ChevronRight, Feather, Flame, Play } from 'lucide-react'
+import { ChevronRight, Feather, Play } from 'lucide-react'
 import { cardioSummary } from '../../core/cardio'
 import { planSetCount } from '../../core/plans'
 import { LEVEL_TEXT, readiness } from '../../core/readiness'
@@ -27,7 +27,6 @@ interface Props {
 export function HomeTab({ onOpenTraining, onOpenHistory, onOpenRecovery, onConnect }: Props) {
   return (
     <>
-      <ReadinessCard />
       <TodayCard onOpenTraining={onOpenTraining} />
       <RecoveryCard onOpen={onOpenRecovery} onConnect={onConnect} />
       <WeekCard onOpen={onOpenHistory} />
@@ -36,28 +35,7 @@ export function HomeTab({ onOpenTraining, onOpenHistory, onOpenRecovery, onConne
   )
 }
 
-const LEVEL_ICON = { go: Flame, normal: Activity, easy: Feather }
-
-/** Tagesform mit Begründung. Ohne Werte der letzten Nacht erscheint sie nicht. */
-function ReadinessCard() {
-  const { data } = useStore()
-  const r = readiness(data.health, data.workouts)
-  if (!r) return null
-  const Icon = LEVEL_ICON[r.level]
-  return (
-    <section className={`card glass readiness ${r.level}`}>
-      <span className="readiness-icon" aria-hidden="true">
-        <Icon strokeWidth={2.2} />
-      </span>
-      <div>
-        <h2 className="card-sub">Tagesform</h2>
-        <p className="readiness-level">{LEVEL_TEXT[r.level]}</p>
-        <p className="card-sub">{r.reasons.join(' · ')}</p>
-      </div>
-    </section>
-  )
-}
-
+/** Tagesform und heutige Einheit in einer Karte. Ohne Werte der letzten Nacht bleibt sie neutral. */
 function TodayCard({ onOpenTraining }: { onOpenTraining: () => void }) {
   const { data, active, startProgramDay } = useStore()
 
@@ -78,9 +56,11 @@ function TodayCard({ onOpenTraining }: { onOpenTraining: () => void }) {
   const plan = (id: string) => data.plans.find((p) => p.id === id)
   const isRest = data.restDays.some((r) => r.date === dateKey(Date.now()))
   const open = today.some((s) => s.status === 'today')
-  const easyDay = readiness(data.health, data.workouts)?.level === 'easy'
+  // „Gib Gas“ passt nicht zu einem Rest Day oder wenn die Einheit schon erledigt ist
+  const settled = today.length > 0 ? !open : isRest
+  const form = settled ? null : readiness(data.health, data.workouts)
   // An schwachen Tagen: dieselbe Einheit mit weniger Umfang. Entfällt, wenn die Woche schon leichter ist.
-  const lighter = !easyDay
+  const lighter = form?.level !== 'easy'
     ? []
     : today.flatMap((s) => {
         const program = data.programs.find((p) => p.id === s.programId)
@@ -93,8 +73,16 @@ function TodayCard({ onOpenTraining }: { onOpenTraining: () => void }) {
       })
 
   return (
-    <section className="card glass home-card">
-      <h2 className="card-title">Heute</h2>
+    <section className={`card glass home-card ${form ? `form ${form.level}` : ''}`}>
+      {form ? (
+        <div>
+          <h2 className="form-label">Heute</h2>
+          <p className="form-level">{LEVEL_TEXT[form.level]}</p>
+          <p className="form-reason">{form.reason}</p>
+        </div>
+      ) : (
+        <h2 className="card-title">Heute</h2>
+      )}
       {today.length > 0 ? (
         <ul className="program-days">
           {today.map((s) => (

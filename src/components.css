@@ -2356,42 +2356,59 @@ body.sheet-open {
   }
 }
 
-/* Tagesform: Farbe nur zusammen mit Symbol und Text */
-.readiness {
+/* Tagesform: färbt die Heute-Karte. Die Aussage steht immer auch als Text da. */
+.form {
   --level: var(--accent);
-  display: flex;
-  align-items: center;
-  gap: 14px;
+  --form-inner: rgba(255, 255, 255, 0.65);
+  background: linear-gradient(color-mix(in srgb, var(--level) 26%, transparent), color-mix(in srgb, var(--level) 7%, transparent)), var(--glass);
 }
 
-.readiness.go {
+.form.go {
   --level: var(--green);
 }
 
-.readiness.easy {
+.form.easy {
   --level: var(--orange);
 }
 
-.readiness .card-sub {
-  font-weight: 400;
+@media (prefers-color-scheme: dark) {
+  .form {
+    --form-inner: rgba(255, 255, 255, 0.1);
+  }
 }
 
-.readiness-icon {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--level) 18%, transparent);
-  color: color-mix(in srgb, var(--level), var(--text-mix));
+.form .program-day,
+.form .button.secondary {
+  background: var(--form-inner);
 }
 
-.readiness-level {
+.form .card-text,
+.form .hint,
+.form .row-sub {
+  color: var(--eyebrow);
+}
+
+.form-label,
+.form-level,
+.form-reason {
   margin: 0;
-  font-size: 22px;
+}
+
+.form-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.form-level {
+  margin: 2px 0 4px;
+  font-size: 30px;
   font-weight: 700;
-  line-height: 1.25;
+  line-height: 1.1;
+}
+
+.form-reason {
+  font-size: 15px;
+  line-height: 1.4;
 }
 
 .home-card .button small {
