@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { dateKey, formatDuration, monthGrid, startOfWeek, weekLabel } from '../../core/dates'
 import { formatNumber, formatSet, setLabels, summarize } from '../../core/workout'
 import { entryMeasure } from '../../core/measure'
+import { dayStatus } from '../../core/home'
 import { cardioSummary, durationSec, formatDistance, formatPace } from '../../core/cardio'
 import type { Workout } from '../../core/types'
 import { Segmented } from '../components/Segmented'
@@ -145,18 +146,7 @@ function HistoryCalendar({ workouts, onOpen }: { workouts: Workout[]; onOpen: (i
           const dayWorkouts = byDay.get(c.key) ?? []
           const isRest = rest.has(c.key)
           const isFuture = c.key > todayKey
-          // Gut gewinnt, sobald ein Training an dem Tag gut war
-          const status = dayWorkouts.length
-            ? dayWorkouts.some((w) => w.rating === 'good')
-              ? 'good'
-              : dayWorkouts.some((w) => w.rating === 'meh')
-                ? 'meh'
-                : dayWorkouts.every((w) => w.type === 'cardio')
-                  ? 'cardio'
-                  : 'done'
-            : isRest
-              ? 'rest'
-              : ''
+          const status = dayStatus(dayWorkouts, isRest)
           const label =
             status === 'good'
               ? 'gutes Training'

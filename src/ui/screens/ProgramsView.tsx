@@ -109,7 +109,8 @@ function ProgramCard({ program, onEdit }: { program: Program; onEdit: () => void
   )
 }
 
-function DayRow({ day, name, disabled, onStart }: { day: WeekDay; name: string; disabled: boolean; onStart: () => void }) {
+/** Ein Trainingstag mit Stand und Start-Knopf. Auch auf dem Home-Bildschirm. */
+export function DayRow({ day, name, disabled, onStart }: { day: WeekDay; name: string; disabled: boolean; onStart: () => void }) {
   return (
     <li className={`program-day ${day.status}`}>
       <span className="program-weekday">{WEEKDAYS_SHORT[day.weekday]}</span>
