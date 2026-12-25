@@ -21,6 +21,18 @@ describe('Garmin', () => {
     expect(parseHealth({ tage: null, schlaf: [], hrv: undefined })).toEqual([])
   })
 
+  it('liest VO2max für Laufen und Rad', () => {
+    const vo2max = [
+      { userId: 1, generic: { calendarDate: '2026-01-10', vo2MaxPreciseValue: 52.64, vo2MaxValue: 53 }, cycling: null },
+      { userId: 1, generic: { calendarDate: '2025-06-01', vo2MaxPreciseValue: null, vo2MaxValue: 50 }, cycling: { calendarDate: '2025-06-01', vo2MaxPreciseValue: 47 } },
+      { userId: 1, generic: { calendarDate: '2025-06-02', vo2MaxValue: 0 } },
+    ]
+    expect(parseHealth({ vo2max })).toEqual([
+      { date: '2025-06-01', vo2Run: 50, vo2Bike: 47 },
+      { date: '2026-01-10', vo2Run: 52.6 },
+    ])
+  })
+
   it('überschreibt beim Abgleich nur gelieferte Werte', () => {
     expect(mergeHealth([{ date: '2026-01-10', hrv: 50, steps: 10 }], [{ date: '2026-01-10', steps: 20 }, { date: '2026-01-09', steps: 5 }])).toEqual([
       { date: '2026-01-09', steps: 5 },

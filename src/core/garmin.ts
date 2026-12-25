@@ -14,6 +14,8 @@ export interface GarminResponse {
   schlaf?: unknown
   hrv?: unknown
   aktivitaeten?: unknown
+  /** Fehlt bei Workern vor 0.16 */
+  vo2max?: unknown
   probleme?: string[]
 }
 
@@ -45,9 +47,26 @@ const min = (sec: number | undefined) => (sec === undefined ? undefined : Math.r
 /** Garmin meldet fehlende Messungen teils als 0 oder negativ. */
 const positive = (v: number | undefined) => (v !== undefined && v > 0 ? v : undefined)
 
+/** VO2max pro Tag. Garmin liefert je Eintrag `generic` (Laufen) und `cycling`, jeweils mit eigenem Datum. */
+function parseVo2(o: unknown, out = new Map<string, Partial<HealthDay>>()): Map<string, Partial<HealthDay>> {
+  if (Array.isArray(o)) o.forEach((x) => parseVo2(x, out))
+  else if (isRaw(o)) {
+    if (!('generic' in o) && !('cycling' in o)) Object.values(o).forEach((x) => parseVo2(x, out))
+    for (const [from, to] of [['generic', 'vo2Run'], ['cycling', 'vo2Bike']] as const) {
+      const x = o[from]
+      if (!isRaw(x) || typeof x.calendarDate !== 'string') continue
+      const value = positive(num(x, 'vo2MaxPreciseValue')) ?? positive(num(x, 'vo2MaxValue'))
+      const date = x.calendarDate.slice(0, 10)
+      if (value) out.set(date, { ...out.get(date), [to]: Math.round(value * 10) / 10 })
+    }
+  }
+  return out
+}
+
 export function parseHealth(r: GarminResponse): HealthDay[] {
   const [days, sleep, hrv] = [byDate(r.tage), byDate(r.schlaf), byDate(r.hrv)]
-  const dates = [...new Set([...days.keys(), ...sleep.keys(), ...hrv.keys()])].sort()
+  const vo2 = parseVo2(r.vo2max)
+  const dates = [...new Set([...days.keys(), ...sleep.keys(), ...hrv.keys(), ...vo2.keys()])].sort()
   return dates
     .map((date) => {
       const d = days.get(date)
@@ -72,7 +91,7 @@ export function parseHealth(r: GarminResponse): HealthDay[] {
         steps: num(d, 'movement.steps.value'),
         activeKcal: num(d, 'calories.burnedActive'),
       }
-      return { date, ...defined(all) }
+      return { date, ...defined(all), ...vo2.get(date) }
     })
     .filter((x) => Object.keys(x).length > 1)
 }

@@ -2355,3 +2355,47 @@ body.sheet-open {
     padding: 10px 8px;
   }
 }
+
+/* Tagesform: Farbe nur zusammen mit Symbol und Text */
+.readiness {
+  --level: var(--accent);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.readiness.go {
+  --level: var(--green);
+}
+
+.readiness.easy {
+  --level: var(--orange);
+}
+
+.readiness .card-sub {
+  font-weight: 400;
+}
+
+.readiness-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--level) 18%, transparent);
+  color: color-mix(in srgb, var(--level), var(--text-mix));
+}
+
+.readiness-level {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.home-card .button small {
+  margin-left: 8px;
+  font-size: 13px;
+  font-weight: 400;
+}

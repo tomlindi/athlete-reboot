@@ -1,5 +1,7 @@
-import { ChevronRight } from 'lucide-react'
+import { useState } from 'react'
+import { ChevronRight, Feather } from 'lucide-react'
 import { formatDuration } from '../../core/dates'
+import { readiness } from '../../core/readiness'
 import { summarize } from '../../core/workout'
 import { useStore } from '../store'
 import { PlanList, plansOfKind, TrainingViewSwitch, useTrainingView } from './PlansTab'
@@ -12,6 +14,8 @@ const dayFmt = new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric
 export function TrainingStart({ onOpenHistory, onOpenPlans }: { onOpenHistory: () => void; onOpenPlans: () => void }) {
   const { data, startWorkout } = useStore()
   const [view] = useTrainingView()
+  const easyDay = readiness(data.health, data.workouts)?.level === 'easy'
+  const [lighter, setLighter] = useState(false)
   const last = data.workouts
     .filter((w) => w.endedAt !== undefined && (w.type === 'cardio') === (view === 'cardio'))
     .sort((a, b) => b.startedAt - a.startedAt)[0]
@@ -22,7 +26,15 @@ export function TrainingStart({ onOpenHistory, onOpenPlans }: { onOpenHistory: (
       <section className="list-section">
         <h3 className="list-heading">Meine Pläne</h3>
         {plansOfKind(data.plans, view).length > 0 ? (
-          <PlanList kind={view} showEmptyHint={false} />
+          <>
+            <PlanList kind={view} showEmptyHint={false} lighter={easyDay && lighter} />
+            {easyDay && (
+              <button className={`chip-toggle ${lighter ? 'on' : ''}`} aria-pressed={lighter} onClick={() => setLighter(!lighter)}>
+                <Feather strokeWidth={2} aria-hidden="true" />
+                {lighter ? 'Heute leichter: an' : 'Heute leichter'}
+              </button>
+            )}
+          </>
         ) : (
           <section className="card glass">
             <p className="card-text">Noch keine Pläne. Lege im Tab „Pläne“ deinen ersten an, dann startest du ihn hier mit einem Tipp.</p>

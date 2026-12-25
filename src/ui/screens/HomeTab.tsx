@@ -1,9 +1,11 @@
-import { ChevronRight, Play } from 'lucide-react'
+import { Activity, ChevronRight, Feather, Flame, Play } from 'lucide-react'
 import { cardioSummary } from '../../core/cardio'
-import { dateKey, formatDuration } from '../../core/dates'
+import { planSetCount } from '../../core/plans'
+import { LEVEL_TEXT, readiness } from '../../core/readiness'
+import { dateKey, formatDuration, shortDuration } from '../../core/dates'
 import { sleepScoreLabel, weekAverage } from '../../core/garmin'
 import { latestRecovery, todaySessions, weekOverview, type DayMark } from '../../core/home'
-import { WEEKDAYS_LONG, WEEKDAYS_SHORT } from '../../core/program'
+import { isLighter, planForWeek, withLighterWeek, WEEKDAYS_LONG, WEEKDAYS_SHORT } from '../../core/program'
 import { weekComparison } from '../../core/progress'
 import type { HealthDay } from '../../core/types'
 import { summarize } from '../../core/workout'
@@ -12,11 +14,6 @@ import { useStore } from '../store'
 import { DayRow } from './ProgramsView'
 import { Stat } from './WorkoutScreen'
 
-/** Kurz für schmale Kacheln: „45 min“ oder „1:34 h“. */
-const shortDuration = (ms: number) => {
-  const min = Math.round(ms / 60_000)
-  return min < 60 ? `${min} min` : `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')} h`
-}
 const dayFmt = new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })
 
 interface Props {
@@ -30,11 +27,34 @@ interface Props {
 export function HomeTab({ onOpenTraining, onOpenHistory, onOpenRecovery, onConnect }: Props) {
   return (
     <>
+      <ReadinessCard />
       <TodayCard onOpenTraining={onOpenTraining} />
       <RecoveryCard onOpen={onOpenRecovery} onConnect={onConnect} />
       <WeekCard onOpen={onOpenHistory} />
       <LastWorkout onOpen={onOpenHistory} />
     </>
+  )
+}
+
+const LEVEL_ICON = { go: Flame, normal: Activity, easy: Feather }
+
+/** Tagesform mit Begründung. Ohne Werte der letzten Nacht erscheint sie nicht. */
+function ReadinessCard() {
+  const { data } = useStore()
+  const r = readiness(data.health, data.workouts)
+  if (!r) return null
+  const Icon = LEVEL_ICON[r.level]
+  return (
+    <section className={`card glass readiness ${r.level}`}>
+      <span className="readiness-icon" aria-hidden="true">
+        <Icon strokeWidth={2.2} />
+      </span>
+      <div>
+        <h2 className="card-sub">Tagesform</h2>
+        <p className="readiness-level">{LEVEL_TEXT[r.level]}</p>
+        <p className="card-sub">{r.reasons.join(' · ')}</p>
+      </div>
+    </section>
   )
 }
 
@@ -58,6 +78,19 @@ function TodayCard({ onOpenTraining }: { onOpenTraining: () => void }) {
   const plan = (id: string) => data.plans.find((p) => p.id === id)
   const isRest = data.restDays.some((r) => r.date === dateKey(Date.now()))
   const open = today.some((s) => s.status === 'today')
+  const easyDay = readiness(data.health, data.workouts)?.level === 'easy'
+  // An schwachen Tagen: dieselbe Einheit mit weniger Umfang. Entfällt, wenn die Woche schon leichter ist.
+  const lighter = !easyDay
+    ? []
+    : today.flatMap((s) => {
+        const program = data.programs.find((p) => p.id === s.programId)
+        const base = plan(s.planId)
+        if (s.status !== 'today' || !program || !base || isLighter(program, s.week)) return []
+        const full = planSetCount(planForWeek(base, program, s.week))
+        const less = planSetCount(planForWeek(base, withLighterWeek(program, s.week), s.week))
+        if (base.kind !== 'cardio' && less >= full) return []
+        return [{ s, name: base.name, note: base.kind === 'cardio' ? 'kürzer' : `${less} statt ${full} Sätze` }]
+      })
 
   return (
     <section className="card glass home-card">
@@ -77,6 +110,18 @@ function TodayCard({ onOpenTraining }: { onOpenTraining: () => void }) {
       ) : (
         <p className="card-text">{isRest ? 'Heute ist Rest Day.' : 'Für heute ist nichts geplant.'}</p>
       )}
+      {lighter.map(({ s, name, note }) => (
+        <button
+          key={`${s.programId}-${s.weekday}`}
+          className="button secondary wide"
+          onClick={() => startProgramDay(s.programId, s.week, s.weekday, true)}
+          aria-label={`${name} leichter starten, ${note}`}
+        >
+          <Feather strokeWidth={2} aria-hidden="true" />
+          {lighter.length > 1 ? `${name} leichter` : 'Leichter starten'}
+          <small>{note}</small>
+        </button>
+      ))}
       {!open && next && (
         <p className="hint">
           Als Nächstes: {WEEKDAYS_LONG[next.weekday]}, {plan(next.planId)?.name ?? 'Gelöschter Plan'}

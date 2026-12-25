@@ -54,6 +54,17 @@ it('meldet Limit und behandelt 404 als leer', async () => {
   expect(await (await get()).json()).toMatchObject({ tage: [], probleme: [] })
 })
 
+it('holt VO2max für ein Jahr und weicht sonst auf 4 Wochen aus', async () => {
+  const range = () => calls.filter((c) => c.url.includes('/maxmet/')).map((c) => c.url.split('/daily/')[1])
+  answer = (url) => Response.json(url.includes('/maxmet/') ? [{ generic: {} }] : [])
+  expect((await (await get()).json()).vo2max).toEqual([{ generic: {} }])
+  expect(range()).toEqual(['2025-01-11/2026-01-10'])
+  calls = []
+  answer = (url) => (url.includes('2025-01-11') ? new Response('', { status: 400 }) : Response.json([]))
+  await get()
+  expect(range()).toEqual(['2025-01-11/2026-01-10', '2025-12-14/2026-01-10'])
+})
+
 it('gibt fremden Seiten keine Freigabe', async () => {
   const r = await worker.fetch(new Request('https://w.dev/sync', { method: 'OPTIONS', headers: { Origin: 'https://example.com' } }), env)
   expect(r.headers.get('Access-Control-Allow-Origin')).toBeNull()

@@ -67,3 +67,9 @@ export function formatClock(ms: number): string {
   const s = total % 60
   return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
 }
+
+/** Kurz für schmale Kacheln: „45 min“ oder „1:34 h“. */
+export function shortDuration(ms: number): string {
+  const min = Math.round(ms / 60_000)
+  return min < 60 ? `${min} min` : `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')} h`
+}
