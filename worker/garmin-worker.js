@@ -8,6 +8,7 @@ const GARMIN = 'https://personal.connectapi.garmin.com'
 const HERKUNFT = ['https://tomlindi.github.io', 'http://localhost:5173']
 const TAG = 86_400_000
 const MAX_TAGE = 31
+const VO2_TAGE = 365
 
 const BEREICHE = {
   tage: (a, b) => `/usersummary-service/v2/dailysummaries?startDate=${a}&endDate=${b}`,
@@ -82,12 +83,19 @@ async function abgleich(request, env) {
 
   const [von, bis] = zeitraum(new URL(request.url).searchParams)
   const key = env.GARMIN_KEY.trim()
-  const antwort = { tage: [], schlaf: [], hrv: [], aktivitaeten: null, probleme: [] }
+  const antwort = { tage: [], schlaf: [], hrv: [], aktivitaeten: null, vo2max: null, probleme: [] }
   const tag = (t) => new Date(t).toISOString().slice(0, 10)
 
   const akt = await garmin('/activitylist-service/activities/search/activities?start=0&limit=50', key)
   antwort.aktivitaeten = akt.daten
   if (akt.problem) antwort.probleme.push(`aktivitaeten: ${akt.problem}`)
+
+  // VO2max gibt es nur an Tagen mit passender Einheit, deshalb immer das ganze Jahr. Lehnt Garmin das ab, die letzten 4 Wochen.
+  const vo2 = (tage) => garmin(`/metrics-service/metrics/maxmet/daily/${tag(bis - (tage - 1) * TAG)}/${tag(bis)}`, key)
+  let v = await vo2(VO2_TAGE)
+  if (!v.daten) v = await vo2(28)
+  antwort.vo2max = v.daten
+  if (v.problem) antwort.probleme.push(`vo2max: ${v.problem}`)
 
   for (let a = von; a <= bis; a += 7 * TAG) {
     const b = Math.min(a + 6 * TAG, bis)

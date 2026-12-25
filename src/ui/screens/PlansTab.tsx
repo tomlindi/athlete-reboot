@@ -51,7 +51,7 @@ export function TrainingViewSwitch() {
 export const plansOfKind = (plans: Plan[], kind: PlanKind, hidden = false) =>
   plans.filter((p) => (p.kind ?? 'gym') === kind && !!p.hidden === hidden)
 
-export function PlanList({ kind, onEdit, showEmptyHint = true }: { kind: PlanKind; onEdit?: (id: string) => void; showEmptyHint?: boolean }) {
+export function PlanList({ kind, onEdit, showEmptyHint = true, lighter = false }: { kind: PlanKind; onEdit?: (id: string) => void; showEmptyHint?: boolean; lighter?: boolean }) {
   const { data, startPlan, active, reorderPlans } = useStore()
   const plans = plansOfKind(data.plans, kind)
   // Ziehen nur im Pläne-Tab (dort, wo bearbeitet wird)
@@ -97,8 +97,8 @@ export function PlanList({ kind, onEdit, showEmptyHint = true }: { kind: PlanKin
           <button
             className="button primary small plan-start"
             disabled={!!active || (p.kind === 'cardio' ? !p.blocks?.length : p.exercises.length === 0)}
-            onClick={() => startPlan(p.id)}
-            aria-label={`${p.name} starten`}
+            onClick={() => startPlan(p.id, lighter)}
+            aria-label={`${p.name} ${lighter ? 'leichter ' : ''}starten`}
           >
             Starten
           </button>

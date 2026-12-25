@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { CalendarDays, Dumbbell, ListChecks, Moon, Settings, TrendingUp, type LucideIcon } from 'lucide-react'
+import { CalendarDays, Dumbbell, House, ListChecks, Moon, Settings, TrendingUp, type LucideIcon } from 'lucide-react'
+import { HomeTab } from './screens/HomeTab'
 import { HistoryTab } from './screens/HistoryTab'
 import { PlansTab } from './screens/PlansTab'
 import { ProgressTab } from './screens/ProgressTab'
@@ -12,9 +13,10 @@ import { StoreProvider, useStore } from './store'
 import { playRestEnd } from './sound'
 import { finishHold, stopRest } from '../core/workout'
 
-type TabId = 'training' | 'plans' | 'history' | 'progress' | 'recovery'
+type TabId = 'home' | 'training' | 'plans' | 'history' | 'progress' | 'recovery'
 
 const TABS: { id: TabId; label: string; Icon: LucideIcon }[] = [
+  { id: 'home', label: 'Home', Icon: House },
   { id: 'training', label: 'Training', Icon: Dumbbell },
   { id: 'plans', label: 'Pläne', Icon: ListChecks },
   { id: 'history', label: 'Verlauf', Icon: CalendarDays },
@@ -22,7 +24,7 @@ const TABS: { id: TabId; label: string; Icon: LucideIcon }[] = [
   { id: 'recovery', label: 'Erholung', Icon: Moon },
 ]
 
-const today = new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())
+const dayFmt = new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })
 
 export default function App() {
   return (
@@ -105,11 +107,24 @@ function useHoldEnd() {
   }, [endsAt, sound, defaultRestSec, updateActive])
 }
 
+/** Aktuelle Zeit, aufgefrischt sobald die App wieder in den Vordergrund kommt. Sonst stünde morgens noch der gestrige Tag da. */
+function useNow(): number {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const onVisible = () => document.visibilityState === 'visible' && setNow(Date.now())
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [])
+  return now
+}
+
 function Shell() {
   const { active, notice, dismissNotice } = useStore()
   useRestEnd()
   useHoldEnd()
-  const [tab, setTab] = useState<TabId>('training')
+  useNow()
+  // Läuft beim Öffnen ein Training, direkt dorthin
+  const [tab, setTab] = useState<TabId>(active ? 'training' : 'home')
   const [settings, setSettings] = useState<SettingsPage | null>(null)
   const current = TABS.find((t) => t.id === tab)!
   const showWorkout = tab === 'training' && active
@@ -142,7 +157,7 @@ function Shell() {
         <main className="screen">
           <header className="screen-header">
             <div>
-              <p className="eyebrow">{today}</p>
+              <p className="eyebrow">{dayFmt.format(Date.now())}</p>
               <h1 className="page-title">{current.label}</h1>
             </div>
             <button className="round-button glass" aria-label="Einstellungen" onClick={() => setSettings('main')}>
@@ -150,6 +165,14 @@ function Shell() {
             </button>
           </header>
 
+          {tab === 'home' && (
+            <HomeTab
+              onOpenTraining={() => setTab('training')}
+              onOpenHistory={() => setTab('history')}
+              onOpenRecovery={() => setTab('recovery')}
+              onConnect={() => setSettings('garmin')}
+            />
+          )}
           {tab === 'training' && <TrainingStart onOpenHistory={() => setTab('history')} onOpenPlans={() => setTab('plans')} />}
           {tab === 'history' && <HistoryTab />}
           {tab === 'plans' && <PlansTab />}

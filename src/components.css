@@ -2275,3 +2275,144 @@ body.sheet-open {
   font-weight: 600;
   color: var(--text-secondary);
 }
+
+/* ---------- Home ---------- */
+
+.home-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.home-card > .card-title {
+  margin-bottom: 0;
+}
+
+.home-card .button.wide svg {
+  width: 18px;
+  height: 18px;
+  margin-right: 6px;
+}
+
+.home-recovery {
+  --accent: var(--indigo);
+  --accent-text: var(--indigo-text);
+}
+
+/* Ganzer Kartenkopf ist tippbar, ohne die Karte höher zu machen */
+.card-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  margin: -10px 0;
+  text-align: left;
+}
+
+.card-link .card-title,
+.card-link .card-sub {
+  display: block;
+  margin: 0;
+}
+
+.week-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.week-strip li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.week-strip .calendar-day {
+  display: grid;
+  place-items: center;
+}
+
+/* Geplant: gestrichelter Ring, damit es sich vom Ring für „heute“ unterscheidet */
+.week-strip .calendar-day.planned:not(.today) {
+  border: 1.5px dashed var(--text-secondary);
+}
+
+/* Lange Plannamen umbrechen, statt unter den Knopf zu laufen */
+.program-day .row-title {
+  overflow-wrap: anywhere;
+}
+
+/* Sechs Tabs auf sehr schmalen iPhones (SE, 1. Generation) */
+@media (max-width: 350px) {
+  .dock-item {
+    font-size: 8.5px;
+  }
+  .home-card .stat {
+    padding: 10px 8px;
+  }
+}
+
+/* Tagesform: färbt die Heute-Karte. Die Aussage steht immer auch als Text da. */
+.form {
+  --level: var(--accent);
+  --form-inner: rgba(255, 255, 255, 0.65);
+  background: linear-gradient(color-mix(in srgb, var(--level) 26%, transparent), color-mix(in srgb, var(--level) 7%, transparent)), var(--glass);
+}
+
+.form.go {
+  --level: var(--green);
+}
+
+.form.easy {
+  --level: var(--orange);
+}
+
+@media (prefers-color-scheme: dark) {
+  .form {
+    --form-inner: rgba(255, 255, 255, 0.1);
+  }
+}
+
+.form .program-day,
+.form .button.secondary {
+  background: var(--form-inner);
+}
+
+.form .card-text,
+.form .hint,
+.form .row-sub {
+  color: var(--eyebrow);
+}
+
+.form-label,
+.form-level,
+.form-reason {
+  margin: 0;
+}
+
+.form-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.form-level {
+  margin: 2px 0 4px;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.form-reason {
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.home-card .button small {
+  margin-left: 8px;
+  font-size: 13px;
+  font-weight: 400;
+}

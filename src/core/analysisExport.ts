@@ -1,3 +1,4 @@
+import { dateKey } from './dates'
 import { cardioWeek, durationSec, formatDistance, formatPace, SPORT_LABEL } from './cardio'
 import { cardioPlanSummary, formatBlock } from './cardioPlan'
 import { entryMeasure, MEASURE_LONG, MEASURE_UNIT } from './measure'
@@ -112,7 +113,7 @@ export function createAnalysisExport(
     },
     ...(data.health?.length
       ? {
-          erholungLetzte28Tage: data.health.slice(-28).map((h) => ({
+          erholungLetzte28Tage: data.health.filter((h) => h.date > dateKey(now - 28 * 86_400_000)).map((h) => ({
             datum: h.date,
             schlafMinuten: h.sleepMin,
             schlafwert: h.sleepScore,
@@ -122,6 +123,8 @@ export function createAnalysisExport(
             bodyBatteryMax: h.batteryMax,
             stress: h.stress,
             schritte: h.steps,
+            vo2maxLaufen: h.vo2Run,
+            vo2maxRad: h.vo2Bike,
           })),
         }
       : {}),

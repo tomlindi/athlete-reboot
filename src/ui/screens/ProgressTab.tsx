@@ -45,6 +45,7 @@ export function ProgressTab() {
       <WeekCard />
       <CardioWeekCard />
       <StrengthCard />
+      <Vo2Card />
       <ExerciseList onOpen={setOpenId} />
       <ExerciseProgress exerciseId={openId} onClose={() => setOpenId(null)} />
     </>
@@ -159,6 +160,55 @@ function StrengthCard() {
           formatDate={axisDate(range)}
           listLabel="Alle Werte als Liste"
         />
+      )}
+    </section>
+  )
+}
+
+const VO2 = { vo2Run: 'Laufen', vo2Bike: 'Rad' } as const
+
+/** VO2max von Garmin im letzten Jahr. Erscheint erst mit Garmin-Verbindung oder vorhandenen Werten. */
+function Vo2Card() {
+  const { data } = useStore()
+  const [picked, setPicked] = useState<keyof typeof VO2>('vo2Run')
+  const now = Date.now()
+  const from = rangeStart('J', now)
+  const keys = (Object.keys(VO2) as (keyof typeof VO2)[]).filter((k) => data.health.some((d) => d[k] !== undefined))
+  if (keys.length === 0 && !data.garmin) return null
+  const metric = keys.includes(picked) ? picked : (keys[0] ?? 'vo2Run')
+  const all = data.health.flatMap((d) => (d[metric] === undefined ? [] : [{ t: new Date(`${d.date}T00:00:00`).getTime(), v: d[metric] }]))
+  const points = all.filter((p) => p.t >= from)
+  const last = all[all.length - 1]
+  const format = (v: number) => formatNumber(Math.round(v * 10) / 10)
+
+  return (
+    <section className="card glass">
+      <div className="card-head">
+        <div>
+          <h2 className="card-title">VO2max</h2>
+          <p className="card-sub">{last ? `${VO2[metric]}, geschätzt von Garmin am ${shortDate.format(last.t)}` : 'Geschätzt von Garmin'}</p>
+        </div>
+        {last && <p className="hero-value">{format(last.v)}</p>}
+      </div>
+      {keys.length > 1 && (
+        <Segmented label="Sportart" value={metric} onChange={setPicked} options={keys.map((value) => ({ value, label: VO2[value] }))} />
+      )}
+      {points.length > 1 ? (
+        <LineChart
+          key={metric}
+          points={points}
+          from={from}
+          to={now}
+          label={`VO2max ${VO2[metric]}, letztes Jahr`}
+          formatValue={format}
+          formatTick={format}
+          formatDate={axisDate('J')}
+          listLabel="Alle Werte als Liste"
+        />
+      ) : data.garmin?.vo2max === false ? (
+        <p className="empty-text">Dein Cloudflare-Worker ist noch die alte Version. Ersetze seinen Code durch die neue, dann kommen die Werte beim nächsten Abgleich.</p>
+      ) : (
+        <p className="empty-text">{last ? 'Ab zwei Werten siehst du hier den Verlauf.' : 'Garmin hat noch keinen Wert geliefert.'}</p>
       )}
     </section>
   )

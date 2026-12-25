@@ -1,23 +1,18 @@
-import { useEffect, useMemo, useState } from 'react'
-import { RefreshCw } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { dateKey, formatDuration } from '../../core/dates'
-import { GarminError, sleepScoreLabel, weekAverage } from '../../core/garmin'
+import { sleepScoreLabel, weekAverage } from '../../core/garmin'
 import type { HealthDay } from '../../core/types'
 import { formatNumber } from '../../core/workout'
+import { GarminSyncRow } from '../components/GarminSyncRow'
 import { LineChart } from '../components/LineChart'
 import { Segmented } from '../components/Segmented'
 import { useStore } from '../store'
 
-const AUTO_SYNC_MS = 30 * 60_000
 const DAY = 86_400_000
 const dayFmt = new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })
 const shortDate = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'numeric' })
-const timeFmt = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' })
 const time = (date: string) => new Date(`${date}T00:00:00`).getTime()
 const duration = (minutes: number) => formatDuration(minutes * 60_000)
-
-// Letzter automatischer Versuch, damit ein Fehler nicht bei jedem Tab-Wechsel neu auftritt
-let lastAttempt = 0
 
 /** Erholung: Schlaf, Body Battery, HRV, Ruhepuls und mehr von der Garmin-Uhr. */
 export function RecoveryTab({ onConnect }: { onConnect: () => void }) {
@@ -38,7 +33,7 @@ export function RecoveryTab({ onConnect }: { onConnect: () => void }) {
 
   return (
     <div className="recovery">
-      {data.garmin && <SyncRow />}
+      {data.garmin && <GarminSyncRow />}
       {latest ? (
         <>
           <SleepCard days={data.health} />
@@ -51,44 +46,6 @@ export function RecoveryTab({ onConnect }: { onConnect: () => void }) {
           <p className="card-text">Garmin hat noch keine Werte geliefert. Trage die Uhr über Nacht und synchronisiere sie mit Garmin Connect.</p>
         </section>
       )}
-    </div>
-  )
-}
-
-function SyncRow() {
-  const { data, syncGarmin } = useStore()
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const lastSync = data.garmin?.lastSync
-
-  async function sync() {
-    lastAttempt = Date.now()
-    setBusy(true)
-    setError(null)
-    try {
-      await syncGarmin()
-    } catch (err) {
-      setError(err instanceof GarminError ? err.message : 'Der Abgleich hat nicht geklappt.')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  useEffect(() => {
-    if (Date.now() - Math.max(lastSync ?? 0, lastAttempt) > AUTO_SYNC_MS) void sync()
-    // Nur beim Öffnen des Tabs
-  }, [])
-
-  const when = lastSync ? `${dateKey(lastSync) === dateKey(Date.now()) ? 'heute' : shortDate.format(lastSync)}, ${timeFmt.format(lastSync)} Uhr` : 'noch nie'
-  return (
-    <div className="sync-row">
-      <p className={error ? 'field-error' : 'hint'} role="status">
-        {error ?? `Abgeglichen: ${when}`}
-      </p>
-      <button className="button secondary small" disabled={busy} onClick={sync}>
-        <RefreshCw className={busy ? 'spin' : ''} strokeWidth={2} aria-hidden="true" />
-        {busy ? 'Lädt …' : 'Abgleichen'}
-      </button>
     </div>
   )
 }

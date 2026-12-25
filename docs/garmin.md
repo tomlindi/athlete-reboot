@@ -16,5 +16,6 @@ antwortet nur mit dem richtigen Zugangscode. **Key und Code gehören nie ins Rep
 5. **App:** Adresse des Workers (`https://….workers.dev`) und Code eintragen, „Verbinden“.
 
 Läuft der Garmin-Key ab, reicht es, `GARMIN_KEY` bei Cloudflare zu ersetzen.
-Gelesen werden Tageswerte, Schlaf, HRV und die letzten 50 Aktivitäten. Laufen, Rad und Schwimmen
+Nach einem App-Update mit neuem Worker (zuletzt 0.16.0 für VO2max) Schritt 3 wiederholen. Key und Code bleiben.
+Gelesen werden Tageswerte, Schlaf, HRV, VO2max (ein Jahr) und die letzten 50 Aktivitäten. Laufen, Rad und Schwimmen
 landen im Verlauf, andere Sportarten werden übersprungen.

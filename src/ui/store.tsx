@@ -8,7 +8,7 @@ import { measureOf } from '../core/measure'
 import { finishCardio, manualCardio, startCardio, type CardioInput } from '../core/cardio'
 import { startCardioPlan } from '../core/cardioPlan'
 import type { Background, Backup, Exercise, GarminConnection, Measure, MuscleGroup, Plan, Program, Rating, Settings, Sport, Workout } from '../core/types'
-import { startProgramSession } from '../core/program'
+import { lighterPlan, startProgramSession, withLighterWeek } from '../core/program'
 import type { ImportPreview } from '../core/planImport'
 import { fetchGarmin, mergeActivities, mergeHealth, parseHealth } from '../core/garmin'
 import * as db from '../storage/db'
@@ -33,13 +33,14 @@ interface Store {
   startCardio: (sport: Sport) => void
   finishCardio: (input: CardioInput) => void
   addCardio: (input: CardioInput, startedAt: number) => void
-  startPlan: (planId: string) => void
+  /** `lighter` = weniger Sätze bzw. kürzer, der Plan selbst bleibt gleich */
+  startPlan: (planId: string, lighter?: boolean) => void
   savePlan: (plan: Plan) => void
   saveProgram: (p: Program) => void
   /** Geprüfte Pläne, Programme und neue Übungen hinzufügen */
   importPlans: (r: ImportPreview) => void
   deleteProgram: (id: string) => void
-  startProgramDay: (programId: string, week: number, weekday: number) => void
+  startProgramDay: (programId: string, week: number, weekday: number, lighter?: boolean) => void
   /** Reihenfolge nach dem Ziehen in einer gefilterten Planliste */
   reorderPlans: (groupIds: string[], from: number, to: number) => void
   deletePlan: (id: string) => void
@@ -144,10 +145,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         putWorkout(manualCardio(input, startedAt))
       },
 
-      startPlan(planId) {
+      startPlan(planId, lighter = false) {
         if (currentActive()) return
-        const plan = current().plans.find((p) => p.id === planId)
-        if (!plan) return
+        const saved = current().plans.find((p) => p.id === planId)
+        if (!saved) return
+        const plan = lighter ? lighterPlan(saved) : saved
         if (plan.kind === 'cardio') putWorkout(startCardioPlan(plan))
         else putWorkout(workoutFromPlan(plan, current().workouts, Date.now(), (id) => measureOf(exerciseById.get(id))))
       },
@@ -193,14 +195,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         db.deleteProgram(id).catch(report)
       },
 
-      startProgramDay(programId, week, weekday) {
+      startProgramDay(programId, week, weekday, lighter = false) {
         if (currentActive()) return
         const d = current()
         const p = d.programs.find((x) => x.id === programId)
         const day = p?.days.find((x) => x.weekday === weekday)
         const plan = day && d.plans.find((x) => x.id === day.planId)
         if (!p || !plan) return
-        putWorkout(startProgramSession(p, plan, week, weekday, d.workouts, Date.now(), (id) => measureOf(exerciseById.get(id))))
+        putWorkout(startProgramSession(lighter ? withLighterWeek(p, week) : p, plan, week, weekday, d.workouts, Date.now(), (id) => measureOf(exerciseById.get(id))))
       },
 
       deletePlan(id) {
@@ -248,7 +250,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const { changed, ...counts } = mergeActivities(d.workouts, raw.aktivitaeten, d.garminIgnored)
           const byId = new Map(changed.map((w) => [w.id, w]))
           const known = new Set(d.workouts.map((w) => w.id))
-          const garmin = { ...c, lastSync: now }
+          const garmin = { ...c, lastSync: now, vo2max: 'vo2max' in raw }
           apply({
             ...d,
             health,

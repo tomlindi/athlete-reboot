@@ -270,6 +270,9 @@ export interface HealthDay {
   stress?: number
   steps?: number
   activeKcal?: number
+  /** VO2max in ml/kg/min, nur an Tagen mit neuer Schätzung */
+  vo2Run?: number
+  vo2Bike?: number
 }
 
 /** Zugang zum eigenen Garmin-Worker. Bleibt auf dem Gerät: nicht im Backup und nicht im Export. */
@@ -277,6 +280,8 @@ export interface GarminConnection {
   url: string
   code: string
   lastSync?: number
+  /** Ob der Worker schon VO2max liefert. Falsch = ältere Worker-Version (vor 0.16). */
+  vo2max?: boolean
 }
 
 export type Background = 'ruhig' | 'blau-lila' | 'logo' | 'hauch'

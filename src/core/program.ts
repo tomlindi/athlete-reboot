@@ -110,6 +110,15 @@ export function planForWeek(plan: Plan, p: Program, week: number): Plan {
   }
 }
 
+/** Ein Plan für einen schwachen Tag: gleiche Regeln wie in einer leichteren Woche, ohne Steigerung. */
+export function lighterPlan(plan: Plan): Plan {
+  const p: Program = { ...createProgram(''), rules: { gymExtraSet: false, cardioProgress: false }, lighterWeeks: [1] }
+  return planForWeek(plan, p, 1)
+}
+
+/** Dasselbe Programm mit leichterer Woche, ohne es zu speichern. Für eine einzelne leichtere Einheit. */
+export const withLighterWeek = (p: Program, week: number): Program => (isLighter(p, week) ? p : toggleLighter(p, week))
+
 export type DayStatus = 'done' | 'today' | 'missed' | 'upcoming'
 
 export interface WeekDay {
